@@ -1,75 +1,66 @@
-# React + TypeScript + Vite
+# Digital Media Editing & Publishing Studio
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A web-based media editing and publishing workbench built with **React** and **TypeScript**. The application simulates a complete non-destructive media production pipeline—from asset ingestion and multi-layer timeline composition to role-based review workflows and preset exports—demonstrating **11 GoF Design Patterns** (7 core + 4 bonus).
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Quick Start
 
-## React Compiler
+1. **Clone & Install Dependencies**
+   ```bash
+   git clone <repo-url>
+   cd digital-media-studio
+   npm install
+   ```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+2. **Start Development Server**
+   ```bash
+   npm run dev
+   ```
 
-## Expanding the ESLint configuration
+3. **Create Your Feature Branch**
+   ```bash
+   git checkout -b feat/<your-module-name>
+   ```
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+---
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Project Structure
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```text
+src/
+├── core/                  # Shared interfaces & mock data (Do not edit without team agreement)
+│   ├── interfaces.ts
+│   └── mockData.ts
+├── modules/               # Isolated feature modules (OOP Logic + UI Component per member)
+│   ├── projects/          # Workspace & user roles (Basmala)
+│   ├── assets/            # Asset import & format handling (Janna)
+│   ├── timeline/          # Composition tree & layers (Fayrouz)
+│   ├── editor/            # Non-destructive edits & Undo/Redo (Abanob)
+│   ├── review/            # Review states, checks & notifications (Tony)
+│   └── export/            # Export presets & job progress (Marly)
+└── App.tsx                # Main studio layout
+docs/                      # UML Class Diagram & Pattern Documentation Matrix
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+---
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Team & Design Pattern Ownership
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+| Member | Module Folder | UI Slot | Core GoF Patterns (7) | Bonus GoF Patterns (4) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Abanob** *(Lead)* | `src/modules/editor/` | Right Panel (`Inspector`) | **Decorator** (Non-destructive Edits), **Command** (Undo/Redo) | — *(Core Architecture & Integration)* |
+| **Janna** | `src/modules/assets/` | Left Panel (`Media Pool`) | **Factory Method** (Asset Creation) | **Adapter** (External Format Normalization) |
+| **Fayrouz** | `src/modules/timeline/` | Center Panel (`Timeline`) | **Composite** (Scenes & Tracks) | **Prototype** (Clip & Scene Cloning) |
+| **Tony** | `src/modules/review/` | Top Bar (`Review Controls`) | **State** (Review Workflow), **Observer** (Notifications) | **Chain of Responsibility** (Publish Validation) |
+| **Marly** | `src/modules/export/` | Top Bar (`Export Modal`) | **Builder** (Export Presets) | **Strategy** (Export Packaging) |
+| **Basmala** | `src/modules/projects/` & `docs/` | Top Bar (`Role Switcher`) | — *(Workspace & Role Management UI)* | **UML Class Diagram** & **Pattern Matrix** |
 
-```
+---
+
+## Team Guidelines
+
+- **Simulated Pipeline:** Real video/audio codecs are not required. All edits, previews, and export progress bars operate on structured state (`IProject`).
+- **Parallel Development:** Use `src/core/mockData.ts` to build and test your module immediately without waiting for upstream dependencies.
+- **Clean OOP Separation:** Implement all GoF classes and interfaces in pure `.ts` files, and keep React UI components in `.tsx` files inside your assigned folder.
+- **Git Workflow:** Push only to your assigned `feat/*` branch and open a Pull Request to merge into `main`.
