@@ -35,32 +35,44 @@ export class EditTransformCommand implements ICommand {
 }
 
 export class HistoryManager {
-    private undoStack: ICommand[] = [];
-    private redoStack: ICommand[] = [];
+  private undoStack: ICommand[] = [];
+  private redoStack: ICommand[] = [];
 
-    public executeCommand(command: ICommand): void {
+  public executeCommand(command: ICommand): void {
+    command.execute();
+    this.undoStack.push(command);
+    this.redoStack = []; // Clear redo stack on new command execution
+  }
+
+  public undo(): void {
+    if (this.undoStack.length > 0) {
+      const command = this.undoStack.pop();
+      if (command) {
+        command.undo();
+        this.redoStack.push(command);
+      }
+    }
+  }
+
+  public redo(): void {
+    if (this.redoStack.length > 0) {
+      const command = this.redoStack.pop();
+      if (command) {
         command.execute();
         this.undoStack.push(command);
-        this.redoStack = []; // Clear redo stack on new command execution
+      }
     }
+  }
 
-    public undo(): void {
-        if (this.undoStack.length > 0) {
-            const command = this.undoStack.pop();
-            if (command) {
-                command.undo();
-                this.redoStack.push(command);
-            }
-        }
-    }
+  public canUndo(): boolean {
+    return this.undoStack.length > 0;
+  }
 
-    public redo(): void {
-        if (this.redoStack.length > 0) {
-            const command = this.redoStack.pop();
-            if (command) {
-                command.execute();
-                this.undoStack.push(command);
-            }
-        }
-    }
+  public canRedo(): boolean {
+    return this.redoStack.length > 0;
+  }
+
+  public getUndoHistory(): ICommand[] {
+    return [...this.undoStack];
+  }
 }
