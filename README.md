@@ -50,7 +50,7 @@ docs/                      # UML Class Diagram & Pattern Documentation Matrix
 | Member | Module Folder | UI Slot | Core GoF Patterns (7) | Bonus GoF Patterns (4) |
 | :--- | :--- | :--- | :--- | :--- |
 | **Abanob** *(Lead)* | `src/modules/editor/` | Right Panel (`Inspector`) | **Decorator** (Non-destructive Edits), **Command** (Undo/Redo) | — *(Core Architecture & Integration)* |
-| **Janna** | `src/modules/assets/` | Left Panel (`Media Pool`) | **Factory Method** (Asset Creation) | **Adapter** (External Format Normalization) |
+| **Jannah** | `src/modules/assets/` | Left Panel (`Media Pool`) | **Factory Method** (Asset Creation) | **Adapter** (External Format Normalization) |
 | **Fayrouz** | `src/modules/timeline/` | Center Panel (`Timeline`) | **Composite** (Scenes & Tracks) | **Prototype** (Clip & Scene Cloning) |
 | **Tony** | `src/modules/review/` | Top Bar (`Review Controls`) | **State** (Review Workflow), **Observer** (Notifications) | **Chain of Responsibility** (Publish Validation) |
 | **Marly** | `src/modules/export/` | Top Bar (`Export Modal`) | **Builder** (Export Presets) | **Strategy** (Export Packaging) |
