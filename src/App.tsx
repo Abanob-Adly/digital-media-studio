@@ -1,13 +1,14 @@
 import { useState } from "react";
-import { initialProject } from "./core/mockData";
-import type { IProject } from "./core/interfaces";
+import {
+  RoleSwitcher,
+  NewProjectButton,
+  useProject,
+} from "./modules/projects/ProjectsBar";
 
 export default function App() {
-  const [project, setProject] = useState<IProject>(initialProject);
-  const [selectedClipId, setSelectedClipId] = useState<string>("clip-1");
-
-  void setProject;
-
+ const project = useProject();
+ const [selectedClipId, setSelectedClipId] = useState<string>("clip-1");
+  
   return (
     <div className="h-screen bg-[#18181B] text-[#E4E4E7] flex flex-col font-sans selection:bg-[#2563EB] selection:text-white">
       {/* Top Utility Bar: Basmala (Workspace/Role) | Tony (Review) | Marly (Export) */}
@@ -20,10 +21,8 @@ export default function App() {
           <h1 className="text-sm font-medium text-[#F4F4F5]">
             {project.title}
           </h1>
-          {/* TODO [Basmala]: Mount WorkspaceSwitcher & RoleSelector here */}
-          <span className="font-mono text-[11px] bg-[#27272A] text-[#A1A1AA] px-2 py-0.5 border border-[#3F3F46]">
-            ROLE: {project.currentUserRole.toUpperCase()}
-          </span>
+          <RoleSwitcher />
+          <NewProjectButton />
         </div>
 
         <div className="flex items-center gap-4">
