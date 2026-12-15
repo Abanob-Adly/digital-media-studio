@@ -2,12 +2,33 @@ import { useState } from "react";
 import { initialProject } from "./core/mockData";
 import type { IProject } from "./core/interfaces";
 import { ReviewControls } from "./modules/review";
+import { ExportModal } from "./modules/export/ExportModal";
+import { EditorInspector } from "./modules/editor/EditorInspector";
+import type { ClipTransforms } from "./modules/editor/decorators";
 
 export default function App() {
   const [project, setProject] = useState<IProject>(initialProject);
   const [selectedClipId, setSelectedClipId] = useState<string>("clip-1");
+  const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
 
-  void setProject;
+  const canExport =
+    project.status === "Approved" || project.status === "Published";
+
+  const handleUpdateNodeTransforms = (
+    clipId: string,
+    transforms: ClipTransforms,
+  ) => {
+    setProject((prev) => ({
+      ...prev,
+      rootTimeline: prev.rootTimeline.map((node) =>
+        node.id === clipId ? { ...node, transforms } : node,
+      ),
+    }));
+  };
+
+  const selectedNode = project.rootTimeline.find(
+    (n) => n.id === selectedClipId,
+  );
 
   return (
     <div className="h-screen bg-[#18181B] text-[#E4E4E7] flex flex-col font-sans selection:bg-[#2563EB] selection:text-white">
@@ -27,17 +48,15 @@ export default function App() {
           </span>
         </div>
 
-        <div className="flex items-center gap-4">
-          {/* TODO [Tony]: Mount ReviewWorkflowControls here */}
+        <div className="flex items-center gap-3">
+          {/* DONE [Tony]: Mount ReviewWorkflowControls here */}
           <ReviewControls project={project} onProjectChange={setProject} />
-          <div className="flex items-center gap-2 font-mono text-[11px] text-[#A1A1AA]">
-            <span className="w-2 h-2 rounded-full bg-[#EAB308]" />
-            <span>STATE: {project.status.toUpperCase()}</span>
-          </div>
 
-          {/* TODO [Marly]: Mount ExportModalTrigger here */}
+          {/* DONE [Marly]: Mount ExportModalTrigger here */}
           <button
-            disabled={project.status !== "Approved"}
+            type="button"
+            disabled={!canExport}
+            onClick={() => setIsExportOpen(true)}
             className="font-mono text-xs uppercase tracking-wider bg-[#2563EB] text-white hover:bg-[#1D4ED8] disabled:bg-[#27272A] disabled:text-[#52525B] disabled:border-[#3F3F46] border border-[#2563EB] px-4 py-1 transition cursor-pointer disabled:cursor-not-allowed"
           >
             Export
@@ -59,7 +78,7 @@ export default function App() {
           </div>
 
           <div className="p-4 flex-1 overflow-y-auto space-y-1.5">
-            {/* TODO [Janna]: Mount AssetImportPanel here */}
+            {/* TODO [Jannah]: Mount AssetImportPanel here */}
             {project.assets.map((asset) => (
               <div
                 key={asset.id}
@@ -114,10 +133,15 @@ export default function App() {
                       {node.isScene ? "SCENE" : "TRACK CLIP"}
                     </span>
                   </div>
-                  <div className="font-mono text-[11px] text-[#A1A1AA] mt-2 pt-2 border-t border-[#27272A] flex gap-4">
+                  <div className="font-mono text-[11px] text-[#A1A1AA] mt-2 pt-2 border-t border-[#27272A] flex flex-wrap gap-4">
                     <span>CROP {node.transforms.crop}</span>
                     <span>ROT {node.transforms.rotate}°</span>
                     <span>VOL {node.transforms.volume}%</span>
+                    {node.transforms.overlayText && (
+                      <span className="text-[#60A5FA]">
+                        TXT "{node.transforms.overlayText}"
+                      </span>
+                    )}
                   </div>
                 </div>
               );
@@ -134,16 +158,22 @@ export default function App() {
           </div>
 
           <div className="p-4 flex-1 overflow-y-auto">
-            {/* TODO [Abanob]: Mount EditingInspector & UndoRedoPanel here */}
-            <div className="p-3 border border-[#2E2E32] bg-[#202023] font-mono text-xs text-[#A1A1AA]">
-              TARGET:{" "}
-              <span className="text-[#60A5FA] font-semibold">
-                {selectedClipId}
-              </span>
-            </div>
+            <EditorInspector
+              selectedNode={selectedNode}
+              isReadOnly={
+                project.status !== "Draft" && project.status !== "Rejected"
+              }
+              onUpdateNodeTransforms={handleUpdateNodeTransforms}
+            />
           </div>
         </section>
       </main>
+
+      <ExportModal
+        project={project}
+        isOpen={isExportOpen}
+        onClose={() => setIsExportOpen(false)}
+      />
     </div>
   );
 }
