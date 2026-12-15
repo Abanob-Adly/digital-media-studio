@@ -1,12 +1,27 @@
 import { useState } from "react";
 import { initialProject } from "./core/mockData";
 import type { IProject } from "./core/interfaces";
-
+import { EditorInspector } from "./modules/editor/EditorInspector";
+import type { ClipTransforms } from "./modules/editor/decorators";
 export default function App() {
   const [project, setProject] = useState<IProject>(initialProject);
   const [selectedClipId, setSelectedClipId] = useState<string>("clip-1");
 
-  void setProject;
+  const handleUpdateNodeTransforms = (
+    clipId: string,
+    transforms: ClipTransforms,
+  ) => {
+    setProject((prev) => ({
+      ...prev,
+      rootTimeline: prev.rootTimeline.map((node) =>
+        node.id === clipId ? { ...node, transforms } : node,
+      ),
+    }));
+  };
+
+  const selectedNode = project.rootTimeline.find(
+    (n) => n.id === selectedClipId,
+  );
 
   return (
     <div className="h-screen bg-[#18181B] text-[#E4E4E7] flex flex-col font-sans selection:bg-[#2563EB] selection:text-white">
@@ -57,7 +72,7 @@ export default function App() {
           </div>
 
           <div className="p-4 flex-1 overflow-y-auto space-y-1.5">
-            {/* TODO [Janna]: Mount AssetImportPanel here */}
+            {/* TODO [Jannah]: Mount AssetImportPanel here */}
             {project.assets.map((asset) => (
               <div
                 key={asset.id}
@@ -115,7 +130,11 @@ export default function App() {
                   <div className="font-mono text-[11px] text-[#A1A1AA] mt-2 pt-2 border-t border-[#27272A] flex gap-4">
                     <span>CROP {node.transforms.crop}</span>
                     <span>ROT {node.transforms.rotate}°</span>
-                    <span>VOL {node.transforms.volume}%</span>
+                    {node.transforms.overlayText && (
+                      <span className="text-[#60A5FA]">
+                        TXT "{node.transforms.overlayText}"
+                      </span>
+                    )}
                   </div>
                 </div>
               );
@@ -132,12 +151,14 @@ export default function App() {
           </div>
 
           <div className="p-4 flex-1 overflow-y-auto">
-            {/* TODO [Abanob]: Mount EditingInspector & UndoRedoPanel here */}
-            <div className="p-3 border border-[#2E2E32] bg-[#202023] font-mono text-xs text-[#A1A1AA]">
-              TARGET:{" "}
-              <span className="text-[#60A5FA] font-semibold">
-                {selectedClipId}
-              </span>
+            <div className="p-4 flex-1 overflow-y-auto">
+              <EditorInspector
+                selectedNode={selectedNode}
+                isReadOnly={
+                  project.status !== "Draft" && project.status !== "Rejected"
+                }
+                onUpdateNodeTransforms={handleUpdateNodeTransforms}
+              />
             </div>
           </div>
         </section>
