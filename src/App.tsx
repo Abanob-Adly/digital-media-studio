@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   RoleSwitcher,
   NewProjectButton,
+  ProjectSwitcher,
   useProject,
 } from "./modules/projects/ProjectsBar";
 
@@ -21,6 +22,7 @@ export default function App() {
           <h1 className="text-sm font-medium text-[#F4F4F5]">
             {project.title}
           </h1>
+          <ProjectSwitcher />  
           <RoleSwitcher />
           <NewProjectButton />
         </div>

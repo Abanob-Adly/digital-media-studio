@@ -3,11 +3,12 @@ import { initialProject } from "../../core/mockData";
 
 export const ALL_ROLES: UserRole[] = ["Creator", "Reviewer", "Publisher"];
 
+/** Actions that can be performed on a project. Other modules use these to check permissions. */
 export type ProjectAction =
-  | "edit" 
-  | "submitForReview" 
-  | "approveOrReject" 
-  | "publish"; 
+  | "edit"
+  | "submitForReview"
+  | "approveOrReject"
+  | "publish";
 
 const ROLE_PERMISSIONS: Record<UserRole, ProjectAction[]> = {
   Creator: ["edit", "submitForReview"],
@@ -15,22 +16,38 @@ const ROLE_PERMISSIONS: Record<UserRole, ProjectAction[]> = {
   Publisher: ["publish"],
 };
 
-type Listener = (project: IProject) => void;
+type Listener = () => void;
 
+/**
+ * ProjectManager keeps every project created in this session and tracks which one is current.
+ * State is replaced immutably on every change so React can detect updates.
+ * It is a plain management class, not one of the 11 GoF patterns.
+ */
 export class ProjectManager {
-  private project: IProject;
+  private projects: IProject[];
+  private currentId: string;
   private listeners = new Set<Listener>();
 
   constructor(initial: IProject = initialProject) {
-    this.project = { ...initial };
+    const first = { ...initial };
+    this.projects = [first];
+    this.currentId = first.id;
   }
 
+  /** The project currently being worked on. */
   getProject(): IProject {
-    return this.project;
+    return (
+      this.projects.find((p) => p.id === this.currentId) ?? this.projects[0]
+    );
+  }
+
+  /** All projects created so far (history). */
+  getProjects(): IProject[] {
+    return this.projects;
   }
 
   getRole(): UserRole {
-    return this.project.currentUserRole;
+    return this.getProject().currentUserRole;
   }
 
   setRole(role: UserRole): void {
@@ -38,26 +55,43 @@ export class ProjectManager {
   }
 
   can(action: ProjectAction): boolean {
-    return ROLE_PERMISSIONS[this.project.currentUserRole].includes(action);
+    return ROLE_PERMISSIONS[this.getRole()].includes(action);
   }
 
+  /** Creates an empty Draft project, keeps the old ones, and makes the new one current. */
   createProject(title: string): IProject {
-    const cleanTitle = title.trim() || "Untitled Project";
-    this.project = {
+    const newProject: IProject = {
       id: `proj-${Date.now()}`,
-      title: cleanTitle,
-      currentUserRole: this.project.currentUserRole,
+      title: title.trim() || "Untitled Project",
+      currentUserRole: this.getRole(),
       status: "Draft",
       reviewComments: [],
       assets: [],
       rootTimeline: [],
     };
+    this.projects = [...this.projects, newProject];
+    this.currentId = newProject.id;
     this.emit();
-    return this.project;
+    return newProject;
   }
 
+  /** Makes an existing project current. The selected role carries over. */
+  switchProject(id: string): void {
+    if (id === this.currentId) return;
+    if (!this.projects.some((p) => p.id === id)) return;
+    const role = this.getRole();
+    this.currentId = id;
+    this.projects = this.projects.map((p) =>
+      p.id === id ? { ...p, currentUserRole: role } : p
+    );
+    this.emit();
+  }
+
+  /** For other modules: update part of the current project (e.g. status or assets). */
   update(patch: Partial<IProject>): void {
-    this.project = { ...this.project, ...patch };
+    this.projects = this.projects.map((p) =>
+      p.id === this.currentId ? { ...p, ...patch } : p
+    );
     this.emit();
   }
 
@@ -67,8 +101,9 @@ export class ProjectManager {
   }
 
   private emit(): void {
-    this.listeners.forEach((l) => l(this.project));
+    this.listeners.forEach((l) => l());
   }
 }
 
+/** Single shared instance for the whole app. */
 export const projectManager = new ProjectManager();
