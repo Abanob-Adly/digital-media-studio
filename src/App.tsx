@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { initialProject } from "./core/mockData";
 import type { IProject } from "./core/interfaces";
+import { ReviewControls } from "./modules/review";
 import { ExportModal } from "./modules/export/ExportModal";
 import { EditorInspector } from "./modules/editor/EditorInspector";
 import type { ClipTransforms } from "./modules/editor/decorators";
@@ -10,7 +11,8 @@ export default function App() {
   const [selectedClipId, setSelectedClipId] = useState<string>("clip-1");
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
 
-  const canExport = project.status === "Approved";
+  const canExport =
+    project.status === "Approved" || project.status === "Published";
 
   const handleUpdateNodeTransforms = (
     clipId: string,
@@ -47,23 +49,8 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-3">
-          {/* TODO [Tony]: Mount ReviewWorkflowControls here */}
-          <div className="flex items-center gap-2 font-mono text-[11px] text-[#A1A1AA]">
-            <span className="w-2 h-2 rounded-full bg-[#EAB308]" />
-            <span>STATE: {project.status.toUpperCase()}</span>
-          </div>
-
-          {!canExport && (
-            <button
-              type="button"
-              onClick={() =>
-                setProject((prev) => ({ ...prev, status: "Approved" }))
-              }
-              className="font-mono text-[10px] uppercase tracking-wider bg-[#27272A] text-[#A1A1AA] hover:text-white border border-[#3F3F46] px-2.5 py-1 transition cursor-pointer"
-            >
-              Approve (Test)
-            </button>
-          )}
+          {/* DONE [Tony]: Mount ReviewWorkflowControls here */}
+          <ReviewControls project={project} onProjectChange={setProject} />
 
           {/* DONE [Marly]: Mount ExportModalTrigger here */}
           <button
