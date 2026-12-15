@@ -14,5 +14,4 @@
 | 10 | Chain of Responsibility | Bonus | Tony | review | `PublishCheckHandler` and its chained handlers | Runs publish validation checks in sequence; each check decides to continue or stop. |
 | 11 | Strategy | Bonus | Marly | export | `PackagingStrategy`, `ZipStrategy`, `FolderStrategy`, `ExportJob` | Switches the export packaging method without changing `ExportJob`. |
 
-## Note: Projects Module (Basmala)
-`ProjectManager` does not implement any of the 11 patterns. It is a simple management class for the workspace and user roles.
+
