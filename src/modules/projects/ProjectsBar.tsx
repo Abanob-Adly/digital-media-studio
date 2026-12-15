@@ -25,7 +25,7 @@ export function ProjectSwitcher() {
     <select
       value={project.id}
       onChange={(e) => projectManager.switchProject(e.target.value)}
-      className="max-w-48 bg-[#18181B] border border-[#2E2E32] focus:border-[#3B82F6] outline-none px-2 py-1 text-xs text-[#F4F4F5] cursor-pointer shrink-0 transition"
+      className="max-w-48 bg-[#141416] border border-[#2E2E32] px-2.5 py-1 text-xs text-[#F4F4F5] focus:outline-none focus:border-[#3B82F6] cursor-pointer shrink-0"
     >
       {projects.map((p) => (
         <option key={p.id} value={p.id}>
@@ -40,7 +40,7 @@ export function RoleSwitcher() {
   const project = useProject();
   return (
     <div className="flex items-center gap-1.5 shrink-0">
-      <span className="font-mono text-[11px] uppercase tracking-wider text-[#71717A]">
+      <span className="font-mono text-[10px] uppercase tracking-wider text-[#A1A1AA]">
         Role
       </span>
       {ALL_ROLES.map((role: UserRole) => {
@@ -49,10 +49,10 @@ export function RoleSwitcher() {
           <button
             key={role}
             onClick={() => projectManager.setRole(role)}
-            className={`font-mono text-[11px] uppercase tracking-wider px-2.5 py-1 border whitespace-nowrap transition cursor-pointer ${
+            className={`font-mono text-xs px-2.5 py-1 border whitespace-nowrap transition cursor-pointer ${
               active
-                ? "border-[#3B82F6] bg-[#1E293B]/40 text-[#F4F4F5]"
-                : "border-[#2E2E32] bg-[#202023] text-[#A1A1AA] hover:bg-[#27272A] hover:border-[#3F3F46]"
+                ? "border-[#3B82F6] bg-[#1E3A8A]/40 text-white"
+                : "border-[#2E2E32] bg-[#202023] text-[#A1A1AA] hover:border-[#3F3F46]"
             }`}
           >
             {role}
@@ -68,17 +68,18 @@ export function NewProjectButton() {
   return (
     <div className="flex items-center gap-1.5 shrink-0">
       <input
+        type="text"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         placeholder="Project title"
-        className="w-36 bg-[#18181B] border border-[#2E2E32] focus:border-[#3B82F6] outline-none px-2 py-1 text-xs text-[#F4F4F5] placeholder-[#71717A] transition"
+        className="w-36 bg-[#141416] border border-[#2E2E32] px-2.5 py-1 text-xs text-[#F4F4F5] focus:outline-none focus:border-[#3B82F6]"
       />
       <button
         onClick={() => {
           projectManager.createProject(title);
           setTitle("");
         }}
-        className="font-mono text-[11px] uppercase tracking-wider px-3 py-1 border border-[#2563EB] bg-[#2563EB] text-white hover:bg-[#1D4ED8] whitespace-nowrap transition cursor-pointer"
+        className="font-mono text-xs px-2.5 py-1 bg-[#2563EB] hover:bg-[#1D4ED8] text-white whitespace-nowrap transition cursor-pointer"
       >
         New Project
       </button>
