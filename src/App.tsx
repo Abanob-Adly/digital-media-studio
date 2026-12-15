@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { initialProject } from "./core/mockData";
 import type { IProject } from "./core/interfaces";
+import { ReviewControls } from "./modules/review";
 
 export default function App() {
   const [project, setProject] = useState<IProject>(initialProject);
@@ -28,6 +29,7 @@ export default function App() {
 
         <div className="flex items-center gap-4">
           {/* TODO [Tony]: Mount ReviewWorkflowControls here */}
+          <ReviewControls project={project} onProjectChange={setProject} />
           <div className="flex items-center gap-2 font-mono text-[11px] text-[#A1A1AA]">
             <span className="w-2 h-2 rounded-full bg-[#EAB308]" />
             <span>STATE: {project.status.toUpperCase()}</span>
