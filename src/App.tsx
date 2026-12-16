@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { initialProject } from "./core/mockData";
-import type { IProject } from "./core/interfaces";
+import type { IProject, IMediaAsset } from "./core/interfaces";
 import { ExportModal } from "./modules/export/ExportModal";
 import { EditorInspector } from "./modules/editor/EditorInspector";
 import type { ClipTransforms } from "./modules/editor/decorators";
+import { MediaPool } from "./modules/assets/MediaPool";
 
 export default function App() {
   const [project, setProject] = useState<IProject>(initialProject);
@@ -27,7 +28,8 @@ export default function App() {
   const selectedNode = project.rootTimeline.find(
     (n) => n.id === selectedClipId,
   );
-
+  const handleImportAsset = (asset: IMediaAsset) =>
+    setProject((prev) => ({ ...prev, assets: [...prev.assets, asset] }));
   return (
     <div className="h-screen bg-[#18181B] text-[#E4E4E7] flex flex-col font-sans selection:bg-[#2563EB] selection:text-white">
       {/* Top Utility Bar: Basmala (Workspace/Role) | Tony (Review) | Marly (Export) */}
@@ -92,7 +94,7 @@ export default function App() {
 
           <div className="p-4 flex-1 overflow-y-auto space-y-1.5">
             {/* TODO [Jannah]: Mount AssetImportPanel here */}
-            {project.assets.map((asset) => (
+            {/* {project.assets.map((asset) => (
               <div
                 key={asset.id}
                 className="p-2.5 bg-[#202023] hover:bg-[#27272A] border border-[#2E2E32] flex items-center justify-between transition"
@@ -109,7 +111,12 @@ export default function App() {
                   {asset.type}
                 </span>
               </div>
-            ))}
+            ))} */}
+            <MediaPool
+              assets={project.assets}
+              role={project.currentUserRole}
+              onImport={handleImportAsset}
+            />
           </div>
         </section>
 
