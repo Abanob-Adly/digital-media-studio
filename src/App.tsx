@@ -1,14 +1,55 @@
 import { useState } from "react";
-import { initialProject } from "./core/mockData";
-import type { IProject } from "./core/interfaces";
+import type { ICompositionNode, IMediaAsset } from "./core/interfaces";
 import { ReviewControls } from "./modules/review";
 import { ExportModal } from "./modules/export/ExportModal";
 import { EditorInspector } from "./modules/editor/EditorInspector";
 import type { ClipTransforms } from "./modules/editor/decorators";
+import {
+  RoleSwitcher,
+  NewProjectButton,
+  ProjectSwitcher,
+  useProject,
+} from "./modules/projects/ProjectsBar";
+import { projectManager } from "./modules/projects/ProjectManager";
+import { MediaPool } from "./modules/assets/MediaPool";
+import { TimelinePanel } from "./modules/timeline/TimelinePanel";
+import type { ITimelineNodeData } from "./modules/timeline/types";
+
+const DEFAULT_TRANSFORMS: ClipTransforms = {
+  crop: "16:9",
+  rotate: 0,
+  volume: 100,
+};
+
+function mapTimelineTreeToProjectNodes(
+  node: ITimelineNodeData,
+  transformsById: Record<string, ClipTransforms>,
+): ICompositionNode {
+  return {
+    id: node.id,
+    name: node.name,
+    isScene: node.type !== "clip",
+    visible: node.enabled,
+    transforms: transformsById[node.id] ?? { ...DEFAULT_TRANSFORMS },
+    children: (node.children ?? []).map((child) =>
+      mapTimelineTreeToProjectNodes(child, transformsById),
+    ),
+  };
+}
 
 export default function App() {
-  const [project, setProject] = useState<IProject>(initialProject);
-  const [selectedClipId, setSelectedClipId] = useState<string>("clip-1");
+  const project = useProject();
+  const [selectedTimelineNode, setSelectedTimelineNode] =
+    useState<ITimelineNodeData | null>(null);
+  const [transformsMap, setTransformsMap] = useState<
+    Record<string, ClipTransforms>
+  >(() => {
+    const initial: Record<string, ClipTransforms> = {};
+    for (const n of project.rootTimeline) {
+      initial[n.id] = n.transforms;
+    }
+    return initial;
+  });
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
 
   const canExport =
@@ -18,17 +59,48 @@ export default function App() {
     clipId: string,
     transforms: ClipTransforms,
   ) => {
-    setProject((prev) => ({
-      ...prev,
-      rootTimeline: prev.rootTimeline.map((node) =>
-        node.id === clipId ? { ...node, transforms } : node,
-      ),
-    }));
+    const nextMap = { ...transformsMap, [clipId]: transforms };
+    setTransformsMap(nextMap);
+
+    const current = projectManager.getProject();
+    const existsInRoot = current.rootTimeline.some((n) => n.id === clipId);
+    if (existsInRoot) {
+      projectManager.update({
+        rootTimeline: current.rootTimeline.map((node) =>
+          node.id === clipId ? { ...node, transforms } : node,
+        ),
+      });
+    }
   };
 
-  const selectedNode = project.rootTimeline.find(
-    (n) => n.id === selectedClipId,
-  );
+  const handleImportAsset = (asset: IMediaAsset) => {
+    const current = projectManager.getProject();
+    projectManager.update({
+      assets: [...current.assets, asset],
+    });
+  };
+
+  const handleCompositionChange = (updatedTree: ITimelineNodeData) => {
+    const mappedRoot = mapTimelineTreeToProjectNodes(
+      updatedTree,
+      transformsMap,
+    );
+    projectManager.update({
+      rootTimeline: mappedRoot.children ?? [mappedRoot],
+    });
+  };
+
+  const selectedNode: ICompositionNode | undefined = selectedTimelineNode
+    ? {
+        id: selectedTimelineNode.id,
+        name: selectedTimelineNode.name,
+        isScene: selectedTimelineNode.type !== "clip",
+        visible: selectedTimelineNode.enabled,
+        transforms: transformsMap[selectedTimelineNode.id] ?? {
+          ...DEFAULT_TRANSFORMS,
+        },
+      }
+    : project.rootTimeline[0];
 
   return (
     <div className="h-screen bg-[#18181B] text-[#E4E4E7] flex flex-col font-sans selection:bg-[#2563EB] selection:text-white">
@@ -42,15 +114,17 @@ export default function App() {
           <h1 className="text-sm font-medium text-[#F4F4F5]">
             {project.title}
           </h1>
-          {/* TODO [Basmala]: Mount WorkspaceSwitcher & RoleSelector here */}
-          <span className="font-mono text-[11px] bg-[#27272A] text-[#A1A1AA] px-2 py-0.5 border border-[#3F3F46]">
-            ROLE: {project.currentUserRole.toUpperCase()}
-          </span>
+          <ProjectSwitcher />
+          <RoleSwitcher />
+          <NewProjectButton />
         </div>
 
         <div className="flex items-center gap-3">
           {/* DONE [Tony]: Mount ReviewWorkflowControls here */}
-          <ReviewControls project={project} onProjectChange={setProject} />
+          <ReviewControls
+            project={project}
+            onProjectChange={(p) => projectManager.update(p)}
+          />
 
           {/* DONE [Marly]: Mount ExportModalTrigger here */}
           <button
@@ -67,8 +141,8 @@ export default function App() {
       {/* Full-Bleed Split Workbench */}
       <main className="flex-1 grid grid-cols-12 divide-x divide-[#2E2E32] overflow-hidden">
         {/* Left Pane: Janna (Asset Import) */}
-        <section className="col-span-3 flex flex-col bg-[#18181B]">
-          <div className="h-9 px-4 border-b border-[#2E2E32] flex items-center justify-between bg-[#1F1F23]">
+        <section className="col-span-3 flex flex-col bg-[#18181B] overflow-hidden">
+          <div className="h-9 px-4 border-b border-[#2E2E32] flex items-center justify-between bg-[#1F1F23] shrink-0">
             <span className="font-mono text-[11px] uppercase tracking-wider text-[#A1A1AA]">
               01 / Media Pool
             </span>
@@ -78,31 +152,18 @@ export default function App() {
           </div>
 
           <div className="p-4 flex-1 overflow-y-auto space-y-1.5">
-            {/* TODO [Jannah]: Mount AssetImportPanel here */}
-            {project.assets.map((asset) => (
-              <div
-                key={asset.id}
-                className="p-2.5 bg-[#202023] hover:bg-[#27272A] border border-[#2E2E32] flex items-center justify-between transition"
-              >
-                <div>
-                  <div className="text-xs font-medium text-[#F4F4F5]">
-                    {asset.name}
-                  </div>
-                  <div className="font-mono text-[10px] text-[#71717A] mt-0.5">
-                    {asset.duration}s • {asset.sizeMB}MB
-                  </div>
-                </div>
-                <span className="font-mono text-[10px] uppercase text-[#60A5FA] bg-[#1E3A8A]/30 border border-[#1E40AF]/50 px-1.5 py-0.5">
-                  {asset.type}
-                </span>
-              </div>
-            ))}
+            {/* DONE [Jannah]: Mount AssetImportPanel here */}
+            <MediaPool
+              assets={project.assets}
+              role={project.currentUserRole}
+              onImport={handleImportAsset}
+            />
           </div>
         </section>
 
         {/* Center Pane: Fayrouz (Timeline & Layers) */}
-        <section className="col-span-6 flex flex-col bg-[#141416]">
-          <div className="h-9 px-4 border-b border-[#2E2E32] flex items-center justify-between bg-[#1F1F23]">
+        <section className="col-span-6 flex flex-col bg-[#141416] overflow-hidden">
+          <div className="h-9 px-4 border-b border-[#2E2E32] flex items-center justify-between bg-[#1F1F23] shrink-0">
             <span className="font-mono text-[11px] uppercase tracking-wider text-[#A1A1AA]">
               02 / Composition Timeline
             </span>
@@ -111,53 +172,27 @@ export default function App() {
             </span>
           </div>
 
-          <div className="p-5 flex-1 overflow-y-auto space-y-2.5">
-            {/* TODO [Fayrouz]: Mount CompositionTree & TimelinePanel here */}
-            {project.rootTimeline.map((node) => {
-              const isSelected = selectedClipId === node.id;
-              return (
-                <div
-                  key={node.id}
-                  onClick={() => setSelectedClipId(node.id)}
-                  className={`p-3.5 border cursor-pointer transition ${
-                    isSelected
-                      ? "border-[#3B82F6] bg-[#1E293B]/40"
-                      : "border-[#2E2E32] bg-[#1C1C1F] hover:border-[#3F3F46]"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-[#F4F4F5]">
-                      {node.name}
-                    </span>
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#71717A]">
-                      {node.isScene ? "SCENE" : "TRACK CLIP"}
-                    </span>
-                  </div>
-                  <div className="font-mono text-[11px] text-[#A1A1AA] mt-2 pt-2 border-t border-[#27272A] flex flex-wrap gap-4">
-                    <span>CROP {node.transforms.crop}</span>
-                    <span>ROT {node.transforms.rotate}°</span>
-                    <span>VOL {node.transforms.volume}%</span>
-                    {node.transforms.overlayText && (
-                      <span className="text-[#60A5FA]">
-                        TXT "{node.transforms.overlayText}"
-                      </span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+          <div className="flex-1 overflow-hidden">
+            {/* DONE [Fayrouz]: Mount CompositionTree & TimelinePanel here */}
+            <TimelinePanel
+              key={project.id}
+              selectedNodeId={selectedTimelineNode?.id ?? null}
+              onSelectNode={setSelectedTimelineNode}
+              onCompositionChange={handleCompositionChange}
+            />
           </div>
         </section>
 
         {/* Right Pane: Abanob (Editing Tools & Undo/Redo) */}
-        <section className="col-span-3 flex flex-col bg-[#18181B]">
-          <div className="h-9 px-4 border-b border-[#2E2E32] flex items-center justify-between bg-[#1F1F23]">
+        <section className="col-span-3 flex flex-col bg-[#18181B] overflow-hidden">
+          <div className="h-9 px-4 border-b border-[#2E2E32] flex items-center justify-between bg-[#1F1F23] shrink-0">
             <span className="font-mono text-[11px] uppercase tracking-wider text-[#A1A1AA]">
               03 / Inspector
             </span>
           </div>
 
           <div className="p-4 flex-1 overflow-y-auto">
+            {/* DONE [Abanob]: Decorator & Command History */}
             <EditorInspector
               selectedNode={selectedNode}
               isReadOnly={
