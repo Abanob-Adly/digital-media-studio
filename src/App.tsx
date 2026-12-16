@@ -1,13 +1,18 @@
 import { useState } from "react";
-import { initialProject } from "./core/mockData";
-import type { IProject } from "./core/interfaces";
 import { ReviewControls } from "./modules/review";
 import { ExportModal } from "./modules/export/ExportModal";
 import { EditorInspector } from "./modules/editor/EditorInspector";
 import type { ClipTransforms } from "./modules/editor/decorators";
+import {
+  RoleSwitcher,
+  NewProjectButton,
+  ProjectSwitcher,
+  useProject,
+} from "./modules/projects/ProjectsBar";
+import { projectManager } from "./modules/projects/ProjectManager";
 
 export default function App() {
-  const [project, setProject] = useState<IProject>(initialProject);
+  const project = useProject();
   const [selectedClipId, setSelectedClipId] = useState<string>("clip-1");
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
 
@@ -18,12 +23,13 @@ export default function App() {
     clipId: string,
     transforms: ClipTransforms,
   ) => {
-    setProject((prev) => ({
-      ...prev,
-      rootTimeline: prev.rootTimeline.map((node) =>
+    // Read the latest project from the manager so undo/redo never uses stale data
+    const current = projectManager.getProject();
+    projectManager.update({
+      rootTimeline: current.rootTimeline.map((node) =>
         node.id === clipId ? { ...node, transforms } : node,
       ),
-    }));
+    });
   };
 
   const selectedNode = project.rootTimeline.find(
@@ -42,15 +48,17 @@ export default function App() {
           <h1 className="text-sm font-medium text-[#F4F4F5]">
             {project.title}
           </h1>
-          {/* TODO [Basmala]: Mount WorkspaceSwitcher & RoleSelector here */}
-          <span className="font-mono text-[11px] bg-[#27272A] text-[#A1A1AA] px-2 py-0.5 border border-[#3F3F46]">
-            ROLE: {project.currentUserRole.toUpperCase()}
-          </span>
+          <ProjectSwitcher />
+          <RoleSwitcher />
+          <NewProjectButton />
         </div>
 
         <div className="flex items-center gap-3">
           {/* DONE [Tony]: Mount ReviewWorkflowControls here */}
-          <ReviewControls project={project} onProjectChange={setProject} />
+          <ReviewControls
+            project={project}
+            onProjectChange={(p) => projectManager.update(p)}
+          />
 
           {/* DONE [Marly]: Mount ExportModalTrigger here */}
           <button
