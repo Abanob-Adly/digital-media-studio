@@ -1,35 +1,50 @@
 import { useState } from "react";
-import { initialProject } from "./core/mockData";
-import type { IProject, IMediaAsset } from "./core/interfaces";
+import type { IMediaAsset } from "./core/interfaces";
+import { ReviewControls } from "./modules/review";
 import { ExportModal } from "./modules/export/ExportModal";
 import { EditorInspector } from "./modules/editor/EditorInspector";
 import type { ClipTransforms } from "./modules/editor/decorators";
+import {
+  RoleSwitcher,
+  NewProjectButton,
+  ProjectSwitcher,
+  useProject,
+} from "./modules/projects/ProjectsBar";
+import { projectManager } from "./modules/projects/ProjectManager";
 import { MediaPool } from "./modules/assets/MediaPool";
 
 export default function App() {
-  const [project, setProject] = useState<IProject>(initialProject);
+  const project = useProject();
   const [selectedClipId, setSelectedClipId] = useState<string>("clip-1");
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
 
-  const canExport = project.status === "Approved";
+  const canExport =
+    project.status === "Approved" || project.status === "Published";
 
   const handleUpdateNodeTransforms = (
     clipId: string,
     transforms: ClipTransforms,
   ) => {
-    setProject((prev) => ({
-      ...prev,
-      rootTimeline: prev.rootTimeline.map((node) =>
+    // Read the latest project from the manager so undo/redo never uses stale data
+    const current = projectManager.getProject();
+    projectManager.update({
+      rootTimeline: current.rootTimeline.map((node) =>
         node.id === clipId ? { ...node, transforms } : node,
       ),
-    }));
+    });
+  };
+
+  const handleImportAsset = (asset: IMediaAsset) => {
+    const current = projectManager.getProject();
+    projectManager.update({
+      assets: [...current.assets, asset],
+    });
   };
 
   const selectedNode = project.rootTimeline.find(
     (n) => n.id === selectedClipId,
   );
-  const handleImportAsset = (asset: IMediaAsset) =>
-    setProject((prev) => ({ ...prev, assets: [...prev.assets, asset] }));
+
   return (
     <div className="h-screen bg-[#18181B] text-[#E4E4E7] flex flex-col font-sans selection:bg-[#2563EB] selection:text-white">
       {/* Top Utility Bar: Basmala (Workspace/Role) | Tony (Review) | Marly (Export) */}
@@ -42,30 +57,17 @@ export default function App() {
           <h1 className="text-sm font-medium text-[#F4F4F5]">
             {project.title}
           </h1>
-          {/* TODO [Basmala]: Mount WorkspaceSwitcher & RoleSelector here */}
-          <span className="font-mono text-[11px] bg-[#27272A] text-[#A1A1AA] px-2 py-0.5 border border-[#3F3F46]">
-            ROLE: {project.currentUserRole.toUpperCase()}
-          </span>
+          <ProjectSwitcher />
+          <RoleSwitcher />
+          <NewProjectButton />
         </div>
 
         <div className="flex items-center gap-3">
-          {/* TODO [Tony]: Mount ReviewWorkflowControls here */}
-          <div className="flex items-center gap-2 font-mono text-[11px] text-[#A1A1AA]">
-            <span className="w-2 h-2 rounded-full bg-[#EAB308]" />
-            <span>STATE: {project.status.toUpperCase()}</span>
-          </div>
-
-          {!canExport && (
-            <button
-              type="button"
-              onClick={() =>
-                setProject((prev) => ({ ...prev, status: "Approved" }))
-              }
-              className="font-mono text-[10px] uppercase tracking-wider bg-[#27272A] text-[#A1A1AA] hover:text-white border border-[#3F3F46] px-2.5 py-1 transition cursor-pointer"
-            >
-              Approve (Test)
-            </button>
-          )}
+          {/* DONE [Tony]: Mount ReviewWorkflowControls here */}
+          <ReviewControls
+            project={project}
+            onProjectChange={(p) => projectManager.update(p)}
+          />
 
           {/* DONE [Marly]: Mount ExportModalTrigger here */}
           <button
@@ -93,25 +95,7 @@ export default function App() {
           </div>
 
           <div className="p-4 flex-1 overflow-y-auto space-y-1.5">
-            {/* TODO [Jannah]: Mount AssetImportPanel here */}
-            {/* {project.assets.map((asset) => (
-              <div
-                key={asset.id}
-                className="p-2.5 bg-[#202023] hover:bg-[#27272A] border border-[#2E2E32] flex items-center justify-between transition"
-              >
-                <div>
-                  <div className="text-xs font-medium text-[#F4F4F5]">
-                    {asset.name}
-                  </div>
-                  <div className="font-mono text-[10px] text-[#71717A] mt-0.5">
-                    {asset.duration}s • {asset.sizeMB}MB
-                  </div>
-                </div>
-                <span className="font-mono text-[10px] uppercase text-[#60A5FA] bg-[#1E3A8A]/30 border border-[#1E40AF]/50 px-1.5 py-0.5">
-                  {asset.type}
-                </span>
-              </div>
-            ))} */}
+            {/* DONE [Jannah]: Mount AssetImportPanel here */}
             <MediaPool
               assets={project.assets}
               role={project.currentUserRole}
