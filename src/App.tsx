@@ -140,7 +140,7 @@ export default function App() {
 
       {/* Full-Bleed Split Workbench */}
       <main className="flex-1 grid grid-cols-12 divide-x divide-[#2E2E32] overflow-hidden">
-        {/* Left Pane: Janna (Asset Import) */}
+        {/* Left Pane: Jannah (Asset Import) */}
         <section className="col-span-3 flex flex-col bg-[#18181B] overflow-hidden">
           <div className="h-9 px-4 border-b border-[#2E2E32] flex items-center justify-between bg-[#1F1F23] shrink-0">
             <span className="font-mono text-[11px] uppercase tracking-wider text-[#A1A1AA]">
