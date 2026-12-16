@@ -59,21 +59,97 @@ classDiagram
     }
     ProjectManager --> IProject : manages
 
-    class AssetFactory {
+    class ImportFile {
+        <<type>>
+        +string name
+        +number sizeBytes
+        +number width
+        +number height
+        +number durationSec
+        +string textContent
+        +string previewUrl
+    }
+    class NormalizedAssetData {
+        <<type>>
+        +string name
+        +MediaType type
+        +number durationSec
+        +number sizeMB
+        +Record metadata
+    }
+
+    class IAssetAdapter {
+        <<interface>>
+        +toNormalized(file) NormalizedAssetData
+    }
+    class ImageExifAdapter
+    class AudioId3Adapter
+    class VideoFfprobeAdapter
+    class TextFileAdapter
+    class ExifToolLib {
+        +readExif(f)
+    }
+    class Id3TagReader {
+        +parseTags(f)
+    }
+    class FfprobeRunner {
+        +probe(f)
+    }
+    class PlainTextReader {
+        +readAll(f)
+    }
+    IAssetAdapter <|.. ImageExifAdapter
+    IAssetAdapter <|.. AudioId3Adapter
+    IAssetAdapter <|.. VideoFfprobeAdapter
+    IAssetAdapter <|.. TextFileAdapter
+    ImageExifAdapter *-- ExifToolLib : adaptee
+    AudioId3Adapter *-- Id3TagReader : adaptee
+    VideoFfprobeAdapter *-- FfprobeRunner : adaptee
+    TextFileAdapter *-- PlainTextReader : adaptee
+    IAssetAdapter ..> ImportFile : reads
+    IAssetAdapter ..> NormalizedAssetData : returns
+
+    class IAssetCreator {
+        <<interface>>
+        +create(data) MediaAsset
+    }
+    class AssetCreator {
         <<abstract>>
-        +createAsset(file) IMediaAsset
+        +create(data) MediaAsset
+        #createAsset(id, data) MediaAsset
+        #typeSpecificErrors(data) string[]
     }
-    class VideoAssetFactory
-    class AudioAssetFactory
-    class ImageAssetFactory
-    class FormatAdapter {
-        +normalize(external) IMediaAsset
+    class ImageAssetCreator
+    class AudioAssetCreator
+    class VideoAssetCreator
+    class TextAssetCreator
+    class MediaAsset {
+        <<abstract>>
+        +MediaType type
     }
-    AssetFactory <|-- VideoAssetFactory
-    AssetFactory <|-- AudioAssetFactory
-    AssetFactory <|-- ImageAssetFactory
-    AssetFactory ..> IMediaAsset : creates
-    FormatAdapter ..> IMediaAsset : adapts
+    class ImageAsset
+    class AudioAsset
+    class VideoAsset
+    class TextAsset
+    class AssetCreationError {
+        +string[] errors
+    }
+    IAssetCreator <|.. AssetCreator
+    AssetCreator <|-- ImageAssetCreator
+    AssetCreator <|-- AudioAssetCreator
+    AssetCreator <|-- VideoAssetCreator
+    AssetCreator <|-- TextAssetCreator
+    IMediaAsset <|.. MediaAsset
+    MediaAsset <|-- ImageAsset
+    MediaAsset <|-- AudioAsset
+    MediaAsset <|-- VideoAsset
+    MediaAsset <|-- TextAsset
+    ImageAssetCreator ..> ImageAsset : creates
+    AudioAssetCreator ..> AudioAsset : creates
+    VideoAssetCreator ..> VideoAsset : creates
+    TextAssetCreator ..> TextAsset : creates
+    AssetCreator ..> NormalizedAssetData : consumes
+    AssetCreator ..> AssetCreationError : throws
 
     class Clip {
         +clone() ICompositionNode
