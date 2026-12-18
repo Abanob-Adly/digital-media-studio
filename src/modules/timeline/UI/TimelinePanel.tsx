@@ -1,8 +1,9 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { CompositionGroup } from './CompositionGroup';
-import { ClipLeaf } from './ClipLeaf';
-import { TimelineService } from './TimelineService';
-import type { ITimelineNodeData, IMediaSelection, UserRole } from './types';
+import { CompositionGroup } from '../CompositionGroup';
+import { ClipLeaf } from '../ClipLeaf';
+import { TimelineService } from '../TimelineService';
+import type { ITimelineNodeData, IMediaSelection } from '../types';
+import type { UserRole } from '../../../core/interfaces';
 import { CompositionTree } from './CompositionTree';
 import { TimelineCanvas } from './TimelineCanvas';
 
@@ -191,11 +192,17 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
         'Sub-Composition',
         'scene'
       );
-      subScene.add(
-        new CompositionGroup(`track_${crypto.randomUUID().slice(0, 6)}`, 'Sub-Track 1', 'track')
+      const subTrack = new CompositionGroup(
+        `track_${crypto.randomUUID().slice(0, 6)}`,
+        'Sub_Track1',
+        'track'
       );
+
+      subScene.add(subTrack);
       parentScene.add(subScene);
+      lastAddedTrackIdRef.current = subTrack.id;
       commitChange();
+      handleSelect(subScene.id);
     }
   };
 
@@ -218,16 +225,21 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
   };
 
   const findTargetTrack = useCallback(
-    (group: CompositionGroup, mediaType: string): CompositionGroup | null => {
+  (
+    group: CompositionGroup,
+    mediaType: string,
+    preferredNodeId?: string | null
+  ): CompositionGroup | null => {
+    const matchesMediaType = (trackName: string) => {
+      const lowerName = trackName.toLowerCase();
+      const isAudioTrack = lowerName.includes('audio') || lowerName.startsWith('a');
+      return mediaType === 'audio' ? isAudioTrack : !isAudioTrack;
+    };
+
+    const findInSubtree = (root: CompositionGroup): CompositionGroup | null => {
       let firstTrack: CompositionGroup | null = null;
       let preferredTrack: CompositionGroup | null = null;
       let newestMatchingTrack: CompositionGroup | null = null;
-
-      const matchesMediaType = (trackName: string) => {
-        const lowerName = trackName.toLowerCase();
-        const isAudioTrack = lowerName.includes('audio') || lowerName.startsWith('a');
-        return mediaType === 'audio' ? isAudioTrack : !isAudioTrack;
-      };
 
       const walk = (node: CompositionGroup) => {
         for (const child of node.getChildren()) {
@@ -247,11 +259,27 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
         }
       };
 
-      walk(group);
+      walk(root);
       return newestMatchingTrack ?? preferredTrack ?? firstTrack;
-    },
-    []
-  );
+    };
+
+    if (preferredNodeId) {
+      const selectedNode = group.findById(preferredNodeId);
+      if (selectedNode instanceof CompositionGroup) {
+        if (selectedNode.type === 'track') {
+          return selectedNode;
+        }
+        if (selectedNode.type === 'scene') {
+          const trackInScene = findInSubtree(selectedNode);
+          if (trackInScene) return trackInScene;
+        }
+      }
+    }
+
+    return findInSubtree(group);
+  },
+  []
+);
 
   useEffect(() => {
     if (!selectedMedia || isReadOnly) return;
@@ -260,7 +288,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
     if (lastAddedMediaKeyRef.current === selectionKey) return;
     lastAddedMediaKeyRef.current = selectionKey;
 
-    const track = findTargetTrack(rootScene, selectedMedia.mediaType);
+    const track = findTargetTrack(rootScene, selectedMedia.mediaType, selectedId);
     if (!track) return;
 
     const endOfTrack = track.getChildren().reduce((maxEnd, child) => {

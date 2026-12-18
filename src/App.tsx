@@ -12,7 +12,7 @@ import {
 } from "./modules/projects/ProjectsBar";
 import { projectManager } from "./modules/projects/ProjectManager";
 import { MediaPool } from "./modules/assets/MediaPool";
-import { TimelinePanel } from "./modules/timeline/TimelinePanel";
+import { TimelinePanel } from "./modules/timeline/UI/TimelinePanel";
 import type { ITimelineNodeData, IMediaSelection } from "./modules/timeline/types";
 
 

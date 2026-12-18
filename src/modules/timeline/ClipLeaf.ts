@@ -1,6 +1,6 @@
 import { TimelineComponent } from './TimelineComponent';
-import type { ITimelineNodeData, MediaType } from './types';
-
+import type { ITimelineNodeData} from './types';
+import type { MediaType } from '../../core/interfaces';
 export class ClipLeaf extends TimelineComponent {
   public assetId: string;
   public mediaType: MediaType;

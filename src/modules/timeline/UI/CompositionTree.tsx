@@ -1,6 +1,6 @@
 import React from 'react';
-import { TimelineComponent } from './TimelineComponent';
-import { CompositionGroup } from './CompositionGroup';
+import { TimelineComponent } from '../TimelineComponent';
+import { CompositionGroup } from '../CompositionGroup';
 
 interface CompositionTreeProps {
   root: CompositionGroup;

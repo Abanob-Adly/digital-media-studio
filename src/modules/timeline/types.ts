@@ -1,4 +1,4 @@
-export type MediaType = 'video' | 'audio' | 'image' | 'text';
+import type { MediaType } from "../../core/interfaces";
 export type NodeType = 'scene' | 'track' | 'clip';
 
 export interface ITimelineNodeData {
@@ -22,7 +22,7 @@ export interface ITimelineSelection {
   playheadTime: number;
 }
 
-export type UserRole = 'Creator' | 'Reviewer' | 'Publisher';
+
 
 export interface IMediaSelection {
   id: string;

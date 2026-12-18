@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { CompositionGroup } from './CompositionGroup';
-import { TimelineComponent } from './TimelineComponent';
-import { ClipLeaf } from './ClipLeaf';
-import type { UserRole } from './types';
+import { CompositionGroup } from '../CompositionGroup';
+import { TimelineComponent } from '../TimelineComponent';
+import { ClipLeaf } from '../ClipLeaf';
+import type { UserRole } from '../../../core/interfaces';
 
 interface TimelineCanvasProps {
   root: CompositionGroup;
