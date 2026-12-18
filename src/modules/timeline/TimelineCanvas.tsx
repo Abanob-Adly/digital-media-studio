@@ -1,13 +1,18 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { CompositionGroup } from './CompositionGroup';
 import { TimelineComponent } from './TimelineComponent';
 import { ClipLeaf } from './ClipLeaf';
+import type { UserRole } from './types';
 
 interface TimelineCanvasProps {
   root: CompositionGroup;
   selectedId: string | null;
   playheadTime: number;
+  isPlaying?: boolean;
   pixelsPerSecond?: number;
+  readOnly?: boolean;
+  userRole?: UserRole;
+  onTogglePlay?: () => void;
   onSelect: (id: string) => void;
   onSeek: (time: number) => void;
   onMoveClip: (id: string, newStartTime: number) => void;
@@ -18,24 +23,41 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
   root,
   selectedId,
   playheadTime,
+  isPlaying = false,
+  readOnly = false,
+  userRole,
   pixelsPerSecond = 45,
+  onTogglePlay,
   onSelect,
   onSeek,
   onMoveClip,
   onTrimClip,
 }) => {
-  const totalDuration = Math.max(15, Math.ceil(root.getDuration() + 3));
+  const [dragState, setDragState] = useState<{
+    id: string;
+    initialStartTime: number;
+    previewStartTime: number;
+  } | null>(null);
+
+  const previewDuration = dragState
+    ? Math.max(
+        root.getDuration(),
+        dragState.previewStartTime + (root.findById(dragState.id)?.getDuration() ?? 0)
+      )
+    : root.getDuration();
+
+  const totalDuration = Math.max(15, Math.ceil(previewDuration + 3));
   const selectedNode = selectedId ? root.findById(selectedId) : null;
 
   // Flatten tracks & nested scenes into visual lanes
-  const collectLanes = (group: CompositionGroup, prefix = ''): CompositionGroup[] => {
+  const collectLanes = (group: CompositionGroup): CompositionGroup[] => {
     const lanes: CompositionGroup[] = [];
     for (const child of group.getChildren()) {
       if (child instanceof CompositionGroup) {
         if (child.type === 'track') {
           lanes.push(child);
         } else {
-          lanes.push(...collectLanes(child, `${child.name} / `));
+          lanes.push(...collectLanes(child));
         }
       }
     }
@@ -44,10 +66,80 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
 
   const tracks = collectLanes(root);
 
+  const handleRulerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+
+    const updateTimeFromX = (clientX: number) => {
+      const rawTime = (clientX - rect.left) / pixelsPerSecond;
+      const clamped = Math.max(0, Math.min(totalDuration, Number(rawTime.toFixed(2))));
+      onSeek(clamped);
+    };
+
+    updateTimeFromX(e.clientX);
+
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      updateTimeFromX(moveEvent.clientX);
+    };
+
+    const handlePointerUp = () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+  };
+
+  const handleItemPointerDown = (
+    e: React.PointerEvent<HTMLDivElement>,
+    item: TimelineComponent
+  ) => {
+    if ((e.target as HTMLElement).closest('input, button')) return;
+    e.stopPropagation();
+    onSelect(item.id);
+    if (readOnly) return;
+
+    const startX = e.clientX;
+    const initialStartTime = item.startTime;
+    let latestStartTime = initialStartTime;
+
+    setDragState({
+      id: item.id,
+      initialStartTime,
+      previewStartTime: initialStartTime,
+    });
+
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      const deltaSeconds = (moveEvent.clientX - startX) / pixelsPerSecond;
+      const rawNext = Math.max(0, initialStartTime + deltaSeconds);
+      const snapStep = moveEvent.shiftKey ? 0.5 : 0.1;
+      latestStartTime = Number((Math.round(rawNext / snapStep) * snapStep).toFixed(2));
+
+      setDragState((prev) =>
+        prev ? { ...prev, previewStartTime: latestStartTime } : null
+      );
+    };
+
+    const handlePointerUp = () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      setDragState(null);
+      if (latestStartTime !== initialStartTime) {
+        onMoveClip(item.id, latestStartTime);
+      }
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+  };
+
   const renderTimelineItem = (item: TimelineComponent) => {
     const isSelected = item.id === selectedId;
-    const widthPx = Math.max(24, item.getDuration() * pixelsPerSecond);
-    const leftPx = item.startTime * pixelsPerSecond;
+    const effectiveStartTime =
+      dragState?.id === item.id ? dragState.previewStartTime : item.startTime;
+    const duration = item.getDuration();
+    const widthPx = Math.max(24, duration * pixelsPerSecond);
+    const leftPx = effectiveStartTime * pixelsPerSecond;
 
     const bgStyle =
       item.type === 'scene'
@@ -61,18 +153,17 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
     return (
       <div
         key={item.id}
-        onClick={(e) => {
-          e.stopPropagation();
-          onSelect(item.id);
-        }}
+        onPointerDown={(e) => handleItemPointerDown(e, item)}
         style={{ left: `${leftPx}px`, width: `${widthPx}px` }}
-        className={`absolute top-1.5 bottom-1.5 rounded border px-2 flex flex-col justify-center cursor-pointer overflow-hidden transition-shadow ${bgStyle} ${
+        className={`absolute top-1.5 bottom-1.5 rounded border px-2 flex flex-col justify-center ${
+          readOnly ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
+        } overflow-hidden transition-shadow select-none ${bgStyle} ${
           isSelected ? 'ring-2 ring-white z-10' : 'opacity-90 hover:opacity-100'
         } ${!item.enabled ? 'opacity-30 grayscale' : ''}`}
       >
         <div className="text-[11px] font-medium text-white truncate">{item.name}</div>
         <div className="text-[9px] text-zinc-200/80 truncate">
-          {item.startTime}s – {(item.startTime + item.getDuration()).toFixed(1)}s
+          {effectiveStartTime}s – {(effectiveStartTime + duration).toFixed(1)}s
         </div>
       </div>
     );
@@ -83,6 +174,21 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
       {/* Contextual Trim & Position Toolbar for Selected Node */}
       <div className="h-10 px-4 border-b border-zinc-800 bg-zinc-900/60 flex items-center justify-between text-xs">
         <div className="flex items-center gap-4">
+          {onTogglePlay && (
+            <button
+              type="button"
+              disabled={readOnly}
+              onClick={onTogglePlay}
+              className="px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:pointer-events-none text-white font-medium cursor-pointer"
+            >
+              {isPlaying ? 'Pause' : 'Play'}
+            </button>
+          )}
+          {readOnly && (
+            <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px]">
+              View Only ({userRole ?? 'Read-Only'})
+            </span>
+          )}
           <span className="text-zinc-400">
             Playhead: <strong className="text-indigo-400">{playheadTime.toFixed(2)}s</strong>
           </span>
@@ -98,7 +204,8 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                   min="0"
                   value={selectedNode.startTime}
                   onChange={(e) => onMoveClip(selectedNode.id, parseFloat(e.target.value) || 0)}
-                  className="w-16 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-0.5 text-white"
+                  disabled={readOnly}
+                  className="w-16 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-0.5 text-white disabled:opacity-40 disabled:pointer-events-none"
                 />
               </label>
 
@@ -119,7 +226,8 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                           selectedNode.trimEnd
                         )
                       }
-                      className="w-16 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-0.5 text-white"
+                      disabled={readOnly}
+                      className="w-16 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-0.5 text-white disabled:opacity-40 disabled:pointer-events-none"
                     />
                   </label>
                   <label className="flex items-center gap-1 text-zinc-400">
@@ -137,7 +245,8 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                           parseFloat(e.target.value) || selectedNode.sourceDuration
                         )
                       }
-                      className="w-16 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-0.5 text-white"
+                      disabled={readOnly}
+                      className="w-16 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-0.5 text-white disabled:opacity-40 disabled:pointer-events-none"
                     />
                   </label>
                 </>
@@ -152,18 +261,14 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
         <div style={{ width: `${totalDuration * pixelsPerSecond}px` }} className="min-h-full relative">
           {/* Time Ruler */}
           <div
-            onClick={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect();
-              const clickX = e.clientX - rect.left;
-              onSeek(Number((clickX / pixelsPerSecond).toFixed(2)));
-            }}
-            className="h-7 border-b border-zinc-800 bg-zinc-900 flex items-end cursor-pointer relative"
+            onPointerDown={handleRulerPointerDown}
+            className="h-7 border-b border-zinc-800 bg-zinc-900 flex items-end cursor-pointer relative select-none"
           >
             {Array.from({ length: totalDuration + 1 }).map((_, sec) => (
               <div
                 key={sec}
                 style={{ left: `${sec * pixelsPerSecond}px` }}
-                className="absolute bottom-0 border-l border-zinc-700 h-3 pl-1 text-[10px] text-zinc-500"
+                className="absolute bottom-0 border-l border-zinc-700 h-3 pl-1 text-[10px] text-zinc-500 pointer-events-none"
               >
                 {sec}s
               </div>

@@ -4,9 +4,7 @@ import { ClipLeaf } from './ClipLeaf';
 import type { ITimelineNodeData } from './types';
 
 export class TimelineService {
-  /**
-   * Hydrates plain JSON state (from IProject or mockData.ts) into Composite objects.
-   */
+
   public static hydrate(data: ITimelineNodeData): TimelineComponent {
     if (data.type === 'clip') {
       return new ClipLeaf({
@@ -123,4 +121,17 @@ export class TimelineService {
     mainScene.add(audioTrack);
     return mainScene;
   }
+
+  public static createBlankScene() : CompositionGroup{
+    return new CompositionGroup(
+      `scene_${crypto.randomUUID().slice(0, 8)}`,
+      'Main Composition',
+      'scene',
+      true,
+      0,
+      []
+    );
+  }
+
+  
 }

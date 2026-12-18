@@ -1,25 +1,31 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { CompositionGroup } from './CompositionGroup';
 import { ClipLeaf } from './ClipLeaf';
 import { TimelineService } from './TimelineService';
-import type { ITimelineNodeData } from './types';
+import type { ITimelineNodeData, IMediaSelection, UserRole } from './types';
 import { CompositionTree } from './CompositionTree';
 import { TimelineCanvas } from './TimelineCanvas';
 
 export interface TimelinePanelProps {
+  projectKey?: string;
   initialData?: ITimelineNodeData;
   selectedNodeId?: string | null;
+  selectedMedia?: IMediaSelection | null;
+  userRole?: UserRole;
   onSelectNode?: (nodeData: ITimelineNodeData | null) => void;
   onCompositionChange?: (updatedTree: ITimelineNodeData) => void;
 }
 
 export const TimelinePanel: React.FC<TimelinePanelProps> = ({
+  projectKey,
   initialData,
   selectedNodeId: externalSelectedId,
+  selectedMedia,
+  userRole,
   onSelectNode,
   onCompositionChange,
 }) => {
-  const [rootScene] = useState<CompositionGroup>(() => {
+  const [rootScene, setRootScene] = useState<CompositionGroup>(() => {
     if (initialData) {
       const hydrated = TimelineService.hydrate(initialData);
       if (hydrated instanceof CompositionGroup) return hydrated;
@@ -30,21 +36,100 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
   const [, setVersion] = useState(0);
   const [internalSelectedId, setInternalSelectedId] = useState<string | null>(null);
   const [playheadTime, setPlayheadTime] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  const isReadOnly = userRole !== undefined && userRole !== 'Creator';
+  const lastAddedMediaKeyRef = useRef<string | null>(null);
+  const lastAddedTrackIdRef = useRef<string | null>(null);
+  const onSelectNodeRef = useRef(onSelectNode);
+  onSelectNodeRef.current = onSelectNode;
+
+  useEffect(() => {
+    const hydrated = initialData ? TimelineService.hydrate(initialData) : null;
+    const freshScene =
+      hydrated instanceof CompositionGroup
+        ? hydrated
+        : TimelineService.createDefaultScene();
+
+    setRootScene(freshScene);
+    setInternalSelectedId(null);
+    setPlayheadTime(0);
+    setIsPlaying(false);
+    lastAddedMediaKeyRef.current = null;
+    lastAddedTrackIdRef.current = null;
+    setVersion((v) => v + 1);
+    onSelectNodeRef.current?.(null);
+  }, [projectKey, initialData]);
 
   const selectedId = externalSelectedId !== undefined ? externalSelectedId : internalSelectedId;
+  const maxDuration = Math.max(15, Math.ceil(rootScene.getDuration() + 3));
 
   const commitChange = useCallback(() => {
     setVersion((v) => v + 1);
     onCompositionChange?.(rootScene.toJSON());
   }, [rootScene, onCompositionChange]);
 
-  const handleSelect = (id: string) => {
-    setInternalSelectedId(id);
-    const node = rootScene.findById(id);
-    onSelectNode?.(node ? node.toJSON() : null);
-  };
+  const handleTogglePlay = useCallback(() => {
+    setIsPlaying((prev) => {
+      if (!prev && playheadTime >= maxDuration) {
+        setPlayheadTime(0);
+      }
+      return !prev;
+    });
+  }, [playheadTime, maxDuration]);
+
+  const handleSeek = useCallback(
+    (time: number) => {
+      setIsPlaying(false);
+      const clamped = Math.max(0, Math.min(maxDuration, Number(time.toFixed(2))));
+      setPlayheadTime(clamped);
+    },
+    [maxDuration]
+  );
+
+  useEffect(() => {
+    if (isReadOnly) {
+      setIsPlaying(false);
+    }
+  }, [isReadOnly]);
+
+  useEffect(() => {
+    if (!isPlaying) return;
+
+    let frameId: number;
+    let lastTime = performance.now();
+
+    const tick = (now: number) => {
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+
+      setPlayheadTime((prev) => {
+        const next = prev + dt;
+        if (next >= maxDuration) {
+          setIsPlaying(false);
+          return maxDuration;
+        }
+        return Number(next.toFixed(2));
+      });
+
+      frameId = requestAnimationFrame(tick);
+    };
+
+    frameId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frameId);
+  }, [isPlaying, maxDuration]);
+
+  const handleSelect = useCallback(
+    (id: string) => {
+      setInternalSelectedId(id);
+      const node = rootScene.findById(id);
+      onSelectNode?.(node ? node.toJSON() : null);
+    },
+    [rootScene, onSelectNode]
+  );
 
   const handleToggleEnable = (id: string) => {
+    if (isReadOnly) return;
     const node = rootScene.findById(id);
     if (node) {
       node.setEnabled(!node.enabled);
@@ -53,6 +138,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
   };
 
   const handleDuplicate = (id: string) => {
+    if (isReadOnly) return;
     const cloned = TimelineService.duplicateNode(rootScene, id);
     if (cloned) {
       commitChange();
@@ -61,6 +147,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
   };
 
   const handleDelete = (id: string) => {
+    if (isReadOnly) return;
     if (rootScene.remove(id)) {
       if (selectedId === id) {
         setInternalSelectedId(null);
@@ -71,6 +158,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
   };
 
   const handleMoveOrder = (parentId: string, fromIdx: number, toIdx: number) => {
+    if (isReadOnly) return;
     const parent = rootScene.findById(parentId);
     if (parent instanceof CompositionGroup) {
       parent.reorderChild(fromIdx, toIdx);
@@ -79,17 +167,23 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
   };
 
   const handleAddTrack = (sceneId: string) => {
+    if (isReadOnly) return;
     const scene = rootScene.findById(sceneId);
     if (scene instanceof CompositionGroup && scene.type === 'scene') {
       const trackNum = scene.getChildren().length + 1;
-      scene.add(
-        new CompositionGroup(`track_${crypto.randomUUID().slice(0, 6)}`, `Track ${trackNum}`, 'track')
+      const newTrack = new CompositionGroup(
+        `track_${crypto.randomUUID().slice(0, 6)}`,
+        `Track ${trackNum}`,
+        'track'
       );
+      lastAddedTrackIdRef.current = newTrack.id;
+      scene.add(newTrack);
       commitChange();
     }
   };
 
   const handleAddNestedScene = (parentSceneId: string) => {
+    if (isReadOnly) return;
     const parentScene = rootScene.findById(parentSceneId);
     if (parentScene instanceof CompositionGroup && parentScene.type === 'scene') {
       const subScene = new CompositionGroup(
@@ -106,6 +200,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
   };
 
   const handleMoveClip = (id: string, newStartTime: number) => {
+    if (isReadOnly) return;
     const node = rootScene.findById(id);
     if (node) {
       node.move(newStartTime);
@@ -114,6 +209,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
   };
 
   const handleTrimClip = (id: string, newTrimStart: number, newTrimEnd: number) => {
+    if (isReadOnly) return;
     const node = rootScene.findById(id);
     if (node instanceof ClipLeaf) {
       node.trim(newTrimStart, newTrimEnd);
@@ -121,11 +217,81 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
     }
   };
 
+  const findTargetTrack = useCallback(
+    (group: CompositionGroup, mediaType: string): CompositionGroup | null => {
+      let firstTrack: CompositionGroup | null = null;
+      let preferredTrack: CompositionGroup | null = null;
+      let newestMatchingTrack: CompositionGroup | null = null;
+
+      const matchesMediaType = (trackName: string) => {
+        const lowerName = trackName.toLowerCase();
+        const isAudioTrack = lowerName.includes('audio') || lowerName.startsWith('a');
+        return mediaType === 'audio' ? isAudioTrack : !isAudioTrack;
+      };
+
+      const walk = (node: CompositionGroup) => {
+        for (const child of node.getChildren()) {
+          if (child instanceof CompositionGroup) {
+            if (child.type === 'track') {
+              if (!firstTrack) firstTrack = child;
+              if (matchesMediaType(child.name)) {
+                preferredTrack = preferredTrack ?? child;
+                if (child.id === lastAddedTrackIdRef.current) {
+                  newestMatchingTrack = child;
+                }
+              }
+            } else {
+              walk(child);
+            }
+          }
+        }
+      };
+
+      walk(group);
+      return newestMatchingTrack ?? preferredTrack ?? firstTrack;
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!selectedMedia || isReadOnly) return;
+
+    const selectionKey = `${selectedMedia.id}:${selectedMedia.name}:${selectedMedia.mediaType}:${selectedMedia.duration}`;
+    if (lastAddedMediaKeyRef.current === selectionKey) return;
+    lastAddedMediaKeyRef.current = selectionKey;
+
+    const track = findTargetTrack(rootScene, selectedMedia.mediaType);
+    if (!track) return;
+
+    const endOfTrack = track.getChildren().reduce((maxEnd, child) => {
+      if (!child.enabled) return maxEnd;
+      return Math.max(maxEnd, child.startTime + child.getDuration());
+    }, 0);
+
+    const clipDuration = Math.max(0.5, Number(selectedMedia.duration) || 5);
+    const newClip = new ClipLeaf({
+      id: `clip_${crypto.randomUUID().slice(0, 8)}`,
+      name: selectedMedia.name,
+      assetId: selectedMedia.assetId ?? selectedMedia.id,
+      mediaType: selectedMedia.mediaType,
+      sourceDuration: clipDuration,
+      startTime: Number(endOfTrack.toFixed(2)),
+      trimStart: 0,
+      trimEnd: clipDuration,
+      enabled: true,
+    });
+
+    track.add(newClip);
+    commitChange();
+    handleSelect(newClip.id);
+  }, [selectedMedia, isReadOnly, findTargetTrack, rootScene, commitChange, handleSelect]);
+
   return (
     <section className="flex h-full w-full bg-zinc-950 text-zinc-100 border border-zinc-800 rounded-md overflow-hidden">
       <CompositionTree
         root={rootScene}
         selectedId={selectedId}
+        readOnly={isReadOnly}
         onSelect={handleSelect}
         onToggleEnable={handleToggleEnable}
         onDuplicate={handleDuplicate}
@@ -138,11 +304,15 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
         root={rootScene}
         selectedId={selectedId}
         playheadTime={playheadTime}
+        isPlaying={isPlaying}
+        readOnly={isReadOnly}
+        userRole={userRole}
+        onTogglePlay={handleTogglePlay}
         onSelect={handleSelect}
-        onSeek={setPlayheadTime}
+        onSeek={handleSeek}
         onMoveClip={handleMoveClip}
         onTrimClip={handleTrimClip}
-      />
+        />
     </section>
   );
 };

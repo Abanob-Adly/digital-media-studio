@@ -21,3 +21,13 @@ export interface ITimelineSelection {
   selectedId: string | null;
   playheadTime: number;
 }
+
+export type UserRole = 'Creator' | 'Reviewer' | 'Publisher';
+
+export interface IMediaSelection {
+  id: string;
+  name: string;
+  mediaType: MediaType;
+  duration: number;
+  assetId?: string;
+}
