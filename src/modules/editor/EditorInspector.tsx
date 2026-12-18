@@ -67,7 +67,7 @@ export function EditorInspector({
   const applyEdit = (actionName: string, nextDecorated: IEditableClip) => {
     if (isReadOnly) return;
     const command = new EditTransformCommand(
-      actionName,
+      `[${selectedNode.name}] ${actionName}`,
       selectedNode.id,
       selectedNode.transforms,
       nextDecorated,

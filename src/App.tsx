@@ -43,15 +43,6 @@ function mapTimelineTreeToProjectNodes(
 export default function App() {
   const project = useProject();
   const [selectedMedia, setSelectedMedia] = useState<IMediaSelection | null>(null);
-  useEffect(() => {
-  setSelectedTimelineNode(null);
-  setSelectedMedia(null);
-  const nextTransforms: Record<string, ClipTransforms> = {};
-  for (const n of project.rootTimeline) {
-    nextTransforms[n.id] = n.transforms;
-  }
-  setTransformsMap(nextTransforms);
-  }, [project.id]);
   
   const handleAddAssetToTimeline = (asset: IMediaAsset) => {
     setSelectedMedia({
