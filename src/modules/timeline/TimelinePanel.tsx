@@ -30,7 +30,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
       const hydrated = TimelineService.hydrate(initialData);
       if (hydrated instanceof CompositionGroup) return hydrated;
     }
-    return TimelineService.createDefaultScene();
+    return TimelineService.createBlankScene();
   });
 
   const [, setVersion] = useState(0);
@@ -49,7 +49,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
     const freshScene =
       hydrated instanceof CompositionGroup
         ? hydrated
-        : TimelineService.createDefaultScene();
+        : TimelineService.createBlankScene();
 
     setRootScene(freshScene);
     setInternalSelectedId(null);
