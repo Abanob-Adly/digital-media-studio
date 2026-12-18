@@ -15,14 +15,19 @@ interface EditorInspectorProps {
   selectedNode: ICompositionNode | undefined;
   isReadOnly: boolean;
   onUpdateNodeTransforms: (clipId: string, transforms: ClipTransforms) => void;
+  historyManager?: HistoryManager;
 }
 
 export function EditorInspector({
   selectedNode,
   isReadOnly,
   onUpdateNodeTransforms,
+  historyManager: providedHistoryManager,
 }: EditorInspectorProps) {
-  const historyManager = useMemo(() => new HistoryManager(), []);
+  const historyManager = useMemo(
+    () => providedHistoryManager ?? new HistoryManager(),
+    [providedHistoryManager],
+  );
   const [, setTick] = useState(0);
   const [textInput, setTextInput] = useState("");
 

@@ -21,6 +21,11 @@ export interface ICompositionNode {
   name: string;
   isScene: boolean;
   visible: boolean;
+  duration?: number;
+  assetId?: string;
+  mediaType?: MediaType;
+  trimStart?: number;
+  trimEnd?: number;
   asset?: IMediaAsset;
   transforms: {
     crop: string;
@@ -29,7 +34,7 @@ export interface ICompositionNode {
     overlayText: string;
   };
   children?: ICompositionNode[];
-  clone(): ICompositionNode;
+  clone?(): ICompositionNode;
 }
 
 export interface ICommand {

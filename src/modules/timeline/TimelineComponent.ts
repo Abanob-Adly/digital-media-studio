@@ -24,6 +24,10 @@ export abstract class TimelineComponent implements IPrototype<TimelineComponent>
     this.enabled = enabled;
   }
 
+  public isEffectivelyVisible(parentVisible = true): boolean {
+    return parentVisible && this.enabled;
+  }
+
   public move(newStartTime: number): void {
     this.startTime = Math.max(0, Number(newStartTime.toFixed(2)));
   }
@@ -34,11 +38,11 @@ export abstract class TimelineComponent implements IPrototype<TimelineComponent>
   public abstract toJSON(): ITimelineNodeData;
 
   // Composite management methods (default throws for Leaf nodes)
-  public add(component: TimelineComponent): void {
+  public add(_component: TimelineComponent): void {
     throw new Error(`Cannot add child to leaf node: ${this.name}`);
   }
 
-  public remove(id: string): boolean {
+  public remove(_id: string): boolean {
     return false;
   }
 

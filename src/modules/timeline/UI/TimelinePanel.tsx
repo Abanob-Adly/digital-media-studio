@@ -44,9 +44,10 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
   const lastAddedTrackIdRef = useRef<string | null>(null);
   const onSelectNodeRef = useRef(onSelectNode);
   onSelectNodeRef.current = onSelectNode;
+  const initialDataRef = useRef(initialData);
 
   useEffect(() => {
-    const hydrated = initialData ? TimelineService.hydrate(initialData) : null;
+    const hydrated = initialDataRef.current ? TimelineService.hydrate(initialDataRef.current) : null;
     const freshScene =
       hydrated instanceof CompositionGroup
         ? hydrated
@@ -60,7 +61,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
     lastAddedTrackIdRef.current = null;
     setVersion((v) => v + 1);
     onSelectNodeRef.current?.(null);
-  }, [projectKey, initialData]);
+  }, [projectKey]);
 
   const selectedId = externalSelectedId !== undefined ? externalSelectedId : internalSelectedId;
   const maxDuration = Math.max(15, Math.ceil(rootScene.getDuration() + 3));
@@ -207,21 +208,44 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
   };
 
   const handleMoveClip = (id: string, newStartTime: number) => {
-    if (isReadOnly) return;
+    if (isReadOnly) return false;
     const node = rootScene.findById(id);
-    if (node) {
-      node.move(newStartTime);
-      commitChange();
-    }
+    if (!(node instanceof ClipLeaf)) return false;
+    const parent = TimelineService.findParent(rootScene, id);
+    if (!parent) return false;
+    const duration = node.getDuration();
+    const candidateStart = Math.max(0, Number(newStartTime.toFixed(2)));
+    const candidateEnd = candidateStart + duration;
+    const overlaps = parent.getChildren().some((sibling) => {
+      if (!(sibling instanceof ClipLeaf) || sibling.id === id || !sibling.isEffectivelyVisible()) return false;
+      const siblingEnd = sibling.startTime + sibling.getDuration();
+      return candidateStart < siblingEnd && candidateEnd > sibling.startTime;
+    });
+    if (overlaps) return false;
+    node.move(candidateStart);
+    commitChange();
+    return true;
   };
 
   const handleTrimClip = (id: string, newTrimStart: number, newTrimEnd: number) => {
-    if (isReadOnly) return;
+    if (isReadOnly) return false;
     const node = rootScene.findById(id);
     if (node instanceof ClipLeaf) {
+      const parent = TimelineService.findParent(rootScene, id);
+      const nextTrimStart = Math.max(0, Math.min(newTrimStart, node.sourceDuration - 0.1));
+      const nextTrimEnd = Math.max(nextTrimStart + 0.1, Math.min(newTrimEnd, node.sourceDuration));
+      const nextDuration = nextTrimEnd - nextTrimStart;
+      const overlaps = parent?.getChildren().some((sibling) => {
+        if (!(sibling instanceof ClipLeaf) || sibling.id === id || !sibling.isEffectivelyVisible()) return false;
+        const siblingEnd = sibling.startTime + sibling.getDuration();
+        return node.startTime < siblingEnd && node.startTime + nextDuration > sibling.startTime;
+      });
+      if (overlaps) return false;
       node.trim(newTrimStart, newTrimEnd);
       commitChange();
+      return true;
     }
+    return false;
   };
 
   const findTargetTrack = useCallback(
@@ -267,7 +291,9 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
       const selectedNode = group.findById(preferredNodeId);
       if (selectedNode instanceof CompositionGroup) {
         if (selectedNode.type === 'track') {
-          return selectedNode;
+          if (matchesMediaType(selectedNode.name) || selectedNode.getChildren().length === 0) {
+            return selectedNode;
+          }
         }
         if (selectedNode.type === 'scene') {
           const trackInScene = findInSubtree(selectedNode);

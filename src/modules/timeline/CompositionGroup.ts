@@ -48,6 +48,10 @@ export class CompositionGroup extends TimelineComponent {
     return [...this.children];
   }
 
+  public override isEffectivelyVisible(parentVisible = true): boolean {
+    return parentVisible && this.enabled;
+  }
+
   public override findById(id: string): TimelineComponent | null {
     if (this.id === id) return this;
     for (const child of this.children) {

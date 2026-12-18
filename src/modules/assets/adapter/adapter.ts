@@ -106,14 +106,15 @@ export class TextFileAdapter implements IAssetAdapter {
 
   toNormalized(file: ImportFile): NormalizedAssetData {
     const { text, encoding } = this.reader.readAll(file);
-    const content = text.trim();
+    const content = text.replace(/\r\n/g, "\n");
+    const words = content.trim() === "" ? 0 : content.trim().split(/\s+/).length;
     return {
       name: file.name,
       type: "text",
       durationSec: STILL_DURATION_SEC,
       sizeMB: toMB(file.sizeBytes),
       metadata: {
-        words: String(content ? content.split(/\s+/).length : 0),
+        words: String(words),
         characters: String(content.length),
         encoding,
         excerpt: content.slice(0, 160),

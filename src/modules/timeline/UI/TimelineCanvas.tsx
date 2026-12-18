@@ -15,8 +15,8 @@ interface TimelineCanvasProps {
   onTogglePlay?: () => void;
   onSelect: (id: string) => void;
   onSeek: (time: number) => void;
-  onMoveClip: (id: string, newStartTime: number) => void;
-  onTrimClip: (id: string, newTrimStart: number, newTrimEnd: number) => void;
+  onMoveClip: (id: string, newStartTime: number) => boolean;
+  onTrimClip: (id: string, newTrimStart: number, newTrimEnd: number) => boolean;
 }
 
 export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
@@ -38,6 +38,7 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
     initialStartTime: number;
     previewStartTime: number;
   } | null>(null);
+  const [rejectedId, setRejectedId] = useState<string | null>(null);
 
   const previewDuration = dragState
     ? Math.max(
@@ -50,14 +51,15 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
   const selectedNode = selectedId ? root.findById(selectedId) : null;
 
   // Flatten tracks & nested scenes into visual lanes
-  const collectLanes = (group: CompositionGroup): CompositionGroup[] => {
+  const collectLanes = (group: CompositionGroup, parentVisible = true): CompositionGroup[] => {
     const lanes: CompositionGroup[] = [];
     for (const child of group.getChildren()) {
       if (child instanceof CompositionGroup) {
+        const effectiveVisible = child.isEffectivelyVisible(parentVisible);
         if (child.type === 'track') {
-          lanes.push(child);
+          if (effectiveVisible) lanes.push(child);
         } else {
-          lanes.push(...collectLanes(child));
+          lanes.push(...collectLanes(child, effectiveVisible));
         }
       }
     }
@@ -125,7 +127,10 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
       window.removeEventListener('pointerup', handlePointerUp);
       setDragState(null);
       if (latestStartTime !== initialStartTime) {
-        onMoveClip(item.id, latestStartTime);
+        if (!onMoveClip(item.id, latestStartTime)) {
+          setRejectedId(item.id);
+          window.setTimeout(() => setRejectedId((current) => current === item.id ? null : current), 900);
+        }
       }
     };
 
@@ -158,8 +163,12 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
         className={`absolute top-1.5 bottom-1.5 rounded border px-2 flex flex-col justify-center ${
           readOnly ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
         } overflow-hidden transition-shadow select-none ${bgStyle} ${
-          isSelected ? 'ring-2 ring-white z-10' : 'opacity-90 hover:opacity-100'
-        } ${!item.enabled ? 'opacity-30 grayscale' : ''}`}
+          rejectedId === item.id
+            ? 'ring-2 ring-red-500 z-20'
+            : isSelected
+              ? 'ring-2 ring-white z-10'
+              : 'opacity-90 hover:opacity-100'
+        } ${!item.isEffectivelyVisible() ? 'opacity-30 grayscale' : ''}`}
       >
         <div className="text-[11px] font-medium text-white truncate">{item.name}</div>
         <div className="text-[9px] text-zinc-200/80 truncate">
@@ -288,7 +297,7 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
             {tracks.map((track) => (
               <div
                 key={track.id}
-                className={`h-14 relative bg-zinc-950/60 ${!track.enabled ? 'opacity-40' : ''}`}
+                className={`h-14 relative bg-zinc-950/60 ${!track.isEffectivelyVisible() ? 'opacity-40' : ''}`}
               >
                 <span className="absolute left-2 top-1 text-[10px] text-zinc-600 pointer-events-none">
                   {track.name}

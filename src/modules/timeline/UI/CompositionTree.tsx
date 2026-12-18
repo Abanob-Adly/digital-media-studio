@@ -32,10 +32,12 @@ export const CompositionTree: React.FC<CompositionTreeProps> = ({
     depth = 0,
     parentId?: string,
     index = 0,
-    siblingCount = 1
+    siblingCount = 1,
+    parentVisible = true
   ) => {
     const isSelected = node.id === selectedId;
     const isGroup = node instanceof CompositionGroup;
+    const effectiveVisible = node.isEffectivelyVisible(parentVisible);
 
     const badgeColor =
       node.type === 'scene'
@@ -51,20 +53,20 @@ export const CompositionTree: React.FC<CompositionTreeProps> = ({
           style={{ paddingLeft: `${depth * 14 + 8}px` }}
           className={`group flex items-center justify-between py-1.5 pr-2 text-xs border-b border-zinc-800/70 cursor-pointer transition-colors ${
             isSelected ? 'bg-indigo-600/25 text-white' : 'text-zinc-300 hover:bg-zinc-800/60'
-          } ${!node.enabled ? 'opacity-45' : ''}`}
+          } ${!effectiveVisible ? 'opacity-45' : ''}`}
         >
           <div className="flex items-center gap-1.5 truncate">
             <button
               type="button"
               disabled={readOnly}
-              title={node.enabled ? 'Disable Layer' : 'Enable Layer'}
+              title={effectiveVisible ? 'Disable Layer' : 'Enable Layer'}
               onClick={(e) => {
                 e.stopPropagation();
                 onToggleEnable(node.id);
               }}
               className="w-4 h-4 flex items-center justify-center rounded hover:bg-zinc-700 text-[10px] disabled:opacity-40 disabled:pointer-events-none"
             >
-              {node.enabled ? '👁' : '🚫'}
+              {effectiveVisible ? '👁' : '🚫'}
             </button>
 
             <span className={`px-1.5 py-0.2 rounded border text-[10px] uppercase ${badgeColor}`}>
@@ -162,7 +164,7 @@ export const CompositionTree: React.FC<CompositionTreeProps> = ({
         {isGroup &&
           node
             .getChildren()
-            .map((child, idx, arr) => renderNode(child, depth + 1, node.id, idx, arr.length))}
+            .map((child, idx, arr) => renderNode(child, depth + 1, node.id, idx, arr.length, effectiveVisible))}
       </div>
     );
   };

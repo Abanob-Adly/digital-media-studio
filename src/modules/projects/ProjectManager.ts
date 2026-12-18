@@ -29,9 +29,27 @@ export class ProjectManager {
   private listeners = new Set<Listener>();
 
   constructor(initial: IProject = initialProject) {
-    const first = { ...initial };
+    const first = this.cloneProject(initial);
     this.projects = [first];
     this.currentId = first.id;
+  }
+
+  private cloneProject(project: IProject): IProject {
+    return {
+      ...project,
+      reviewComments: [...project.reviewComments],
+      assets: project.assets.map((asset) => ({ ...asset, metadata: { ...asset.metadata } })),
+      rootTimeline: project.rootTimeline.map((node) => this.cloneCompositionNode(node)),
+    };
+  }
+
+  private cloneCompositionNode(node: IProject["rootTimeline"][number]): IProject["rootTimeline"][number] {
+    return {
+      ...node,
+      transforms: { ...node.transforms },
+      asset: node.asset ? { ...node.asset, metadata: { ...node.asset.metadata } } : undefined,
+      children: node.children?.map((child) => this.cloneCompositionNode(child)),
+    };
   }
 
   /** The project currently being worked on. */
@@ -60,8 +78,9 @@ export class ProjectManager {
 
   /** Creates an empty Draft project, keeps the old ones, and makes the new one current. */
   createProject(title: string): IProject {
+    const id = `proj-${crypto.randomUUID().slice(0, 8)}`;
     const newProject: IProject = {
-      id: `proj-${Date.now()}`,
+      id,
       title: title.trim() || "Untitled Project",
       currentUserRole: this.getRole(),
       status: "Draft",
@@ -79,19 +98,21 @@ export class ProjectManager {
   switchProject(id: string): void {
     if (id === this.currentId) return;
     if (!this.projects.some((p) => p.id === id)) return;
-    const role = this.getRole();
     this.currentId = id;
-    this.projects = this.projects.map((p) =>
-      p.id === id ? { ...p, currentUserRole: role } : p
-    );
     this.emit();
   }
 
   /** For other modules: update part of the current project (e.g. status or assets). */
   update(patch: Partial<IProject>): void {
-    this.projects = this.projects.map((p) =>
-      p.id === this.currentId ? { ...p, ...patch } : p
-    );
+    this.projects = this.projects.map((p) => {
+      if (p.id !== this.currentId) return p;
+      const updated = { ...p, ...patch };
+      if (patch.assets) updated.assets = patch.assets.map((asset) => ({ ...asset, metadata: { ...asset.metadata } }));
+      if (patch.rootTimeline) {
+        updated.rootTimeline = patch.rootTimeline.map((node) => this.cloneCompositionNode(node));
+      }
+      return updated;
+    });
     this.emit();
   }
 
