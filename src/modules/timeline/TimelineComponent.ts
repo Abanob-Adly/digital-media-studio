@@ -49,4 +49,5 @@ export abstract class TimelineComponent implements IPrototype<TimelineComponent>
   public findById(id: string): TimelineComponent | null {
     return this.id === id ? this : null;
   }
+  
 }

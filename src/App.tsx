@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import type { ICompositionNode, IMediaAsset } from "./core/interfaces";
 import { ReviewControls } from "./modules/review";
 import { ExportModal } from "./modules/export/ExportModal";
@@ -12,8 +12,10 @@ import {
 } from "./modules/projects/ProjectsBar";
 import { projectManager } from "./modules/projects/ProjectManager";
 import { MediaPool } from "./modules/assets/MediaPool";
-import { TimelinePanel } from "./modules/timeline/TimelinePanel";
-import type { ITimelineNodeData } from "./modules/timeline/types";
+import { TimelinePanel } from "./modules/timeline/UI/TimelinePanel";
+import type { ITimelineNodeData, IMediaSelection } from "./modules/timeline/types";
+
+
 
 const DEFAULT_TRANSFORMS: ClipTransforms = {
   crop: "16:9",
@@ -21,12 +23,13 @@ const DEFAULT_TRANSFORMS: ClipTransforms = {
   volume: 100,
 };
 
+
 function mapTimelineTreeToProjectNodes(
   node: ITimelineNodeData,
   transformsById: Record<string, ClipTransforms>,
 ): ICompositionNode {
   return {
-    id: node.id,
+    id: node.id,  
     name: node.name,
     isScene: node.type !== "clip",
     visible: node.enabled,
@@ -39,6 +42,50 @@ function mapTimelineTreeToProjectNodes(
 
 export default function App() {
   const project = useProject();
+  const [selectedMedia, setSelectedMedia] = useState<IMediaSelection | null>(null);
+  useEffect(() => {
+  setSelectedTimelineNode(null);
+  setSelectedMedia(null);
+  const nextTransforms: Record<string, ClipTransforms> = {};
+  for (const n of project.rootTimeline) {
+    nextTransforms[n.id] = n.transforms;
+  }
+  setTransformsMap(nextTransforms);
+  }, [project.id]);
+  
+  const handleAddAssetToTimeline = (asset: IMediaAsset) => {
+    setSelectedMedia({
+      id: asset.id,
+      name: asset.name,
+      mediaType: asset.type,
+      duration: asset.duration,
+      assetId: asset.id,
+    });
+  };
+  const activeProjectIdRef = useRef(project.id);
+
+  useEffect(() => {
+    activeProjectIdRef.current = project.id;
+    setSelectedTimelineNode(null);
+    setSelectedMedia(null);
+    const nextTransforms: Record<string, ClipTransforms> = {};
+    for (const n of project.rootTimeline) {
+      nextTransforms[n.id] = n.transforms;
+    }
+    setTransformsMap(nextTransforms);
+  }, [project.id]);
+
+  const handleMediaPoolClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const card = (e.target as HTMLElement).closest('button[draggable="true"]');
+    if (!card) return;
+
+    const clickedAsset = project.assets.find((asset) =>
+      card.textContent?.includes(asset.name),
+    );
+    if (clickedAsset) {
+      handleAddAssetToTimeline(clickedAsset);
+    }
+  };
   const [selectedTimelineNode, setSelectedTimelineNode] =
     useState<ITimelineNodeData | null>(null);
   const [transformsMap, setTransformsMap] = useState<
@@ -81,6 +128,7 @@ export default function App() {
   };
 
   const handleCompositionChange = (updatedTree: ITimelineNodeData) => {
+    if (activeProjectIdRef.current !== project.id) return;
     const mappedRoot = mapTimelineTreeToProjectNodes(
       updatedTree,
       transformsMap,
@@ -151,7 +199,7 @@ export default function App() {
             </span>
           </div>
 
-          <div className="p-4 flex-1 overflow-y-auto space-y-1.5">
+          <div onClick={handleMediaPoolClick} className="p-4 flex-1 overflow-y-auto space-y-1.5">
             {/* DONE [Jannah]: Mount AssetImportPanel here */}
             <MediaPool
               assets={project.assets}
@@ -174,12 +222,15 @@ export default function App() {
 
           <div className="flex-1 overflow-hidden">
             {/* DONE [Fayrouz]: Mount CompositionTree & TimelinePanel here */}
-            <TimelinePanel
-              key={project.id}
-              selectedNodeId={selectedTimelineNode?.id ?? null}
-              onSelectNode={setSelectedTimelineNode}
-              onCompositionChange={handleCompositionChange}
-            />
+          <TimelinePanel
+            key={project.id}
+            projectKey={project.id}
+            selectedNodeId={selectedTimelineNode?.id ?? null}
+            selectedMedia={selectedMedia}
+            userRole={project.currentUserRole}
+            onSelectNode={setSelectedTimelineNode}
+            onCompositionChange={handleCompositionChange}
+          />
           </div>
         </section>
 

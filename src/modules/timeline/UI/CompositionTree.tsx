@@ -1,10 +1,11 @@
 import React from 'react';
-import { TimelineComponent } from './TimelineComponent';
-import { CompositionGroup } from './CompositionGroup';
+import { TimelineComponent } from '../TimelineComponent';
+import { CompositionGroup } from '../CompositionGroup';
 
 interface CompositionTreeProps {
   root: CompositionGroup;
   selectedId: string | null;
+  readOnly?: boolean;
   onSelect: (id: string) => void;
   onToggleEnable: (id: string) => void;
   onDuplicate: (id: string) => void;
@@ -17,6 +18,7 @@ interface CompositionTreeProps {
 export const CompositionTree: React.FC<CompositionTreeProps> = ({
   root,
   selectedId,
+  readOnly = false,
   onSelect,
   onToggleEnable,
   onDuplicate,
@@ -54,12 +56,13 @@ export const CompositionTree: React.FC<CompositionTreeProps> = ({
           <div className="flex items-center gap-1.5 truncate">
             <button
               type="button"
+              disabled={readOnly}
               title={node.enabled ? 'Disable Layer' : 'Enable Layer'}
               onClick={(e) => {
                 e.stopPropagation();
                 onToggleEnable(node.id);
               }}
-              className="w-4 h-4 flex items-center justify-center rounded hover:bg-zinc-700 text-[10px]"
+              className="w-4 h-4 flex items-center justify-center rounded hover:bg-zinc-700 text-[10px] disabled:opacity-40 disabled:pointer-events-none"
             >
               {node.enabled ? '👁' : '🚫'}
             </button>
@@ -76,23 +79,25 @@ export const CompositionTree: React.FC<CompositionTreeProps> = ({
               <>
                 <button
                   type="button"
+                  disabled={readOnly}
                   title="Add Track"
                   onClick={(e) => {
                     e.stopPropagation();
                     onAddTrack(node.id);
                   }}
-                  className="px-1 bg-zinc-700 hover:bg-zinc-600 rounded text-[10px]"
+                  className="px-1 bg-zinc-700 hover:bg-zinc-600 rounded text-[10px] disabled:opacity-40 disabled:pointer-events-none"
                 >
                   +Trk
                 </button>
                 <button
                   type="button"
+                  disabled={readOnly}
                   title="Nest Sub-Scene"
                   onClick={(e) => {
                     e.stopPropagation();
                     onAddNestedScene(node.id);
                   }}
-                  className="px-1 bg-purple-800 hover:bg-purple-700 rounded text-[10px]"
+                  className="px-1 bg-purple-800 hover:bg-purple-700 rounded text-[10px] disabled:opacity-40 disabled:pointer-events-none"
                 >
                   +Scn
                 </button>
@@ -103,47 +108,49 @@ export const CompositionTree: React.FC<CompositionTreeProps> = ({
               <>
                 <button
                   type="button"
-                  disabled={index === 0}
+                  disabled={readOnly || index === 0}
                   title="Move Layer Up"
                   onClick={(e) => {
                     e.stopPropagation();
                     onMoveOrder(parentId, index, index - 1);
                   }}
-                  className="px-1 hover:bg-zinc-700 rounded disabled:opacity-30"
+                  className="px-1 hover:bg-zinc-700 rounded disabled:opacity-30 disabled:pointer-events-none"
                 >
                   ↑
                 </button>
                 <button
                   type="button"
-                  disabled={index === siblingCount - 1}
+                  disabled={readOnly || index === siblingCount - 1}
                   title="Move Layer Down"
                   onClick={(e) => {
                     e.stopPropagation();
                     onMoveOrder(parentId, index, index + 1);
                   }}
-                  className="px-1 hover:bg-zinc-700 rounded disabled:opacity-30"
+                  className="px-1 hover:bg-zinc-700 rounded disabled:opacity-30 disabled:pointer-events-none"
                 >
                   ↓
                 </button>
                 <button
                   type="button"
+                  disabled={readOnly}
                   title="Clone (Prototype)"
                   onClick={(e) => {
                     e.stopPropagation();
                     onDuplicate(node.id);
                   }}
-                  className="px-1 hover:bg-zinc-700 rounded text-amber-300"
+                  className="px-1 hover:bg-zinc-700 rounded text-amber-300 disabled:opacity-40 disabled:pointer-events-none"
                 >
                   ⧉
                 </button>
                 <button
                   type="button"
+                  disabled={readOnly}
                   title="Remove"
                   onClick={(e) => {
                     e.stopPropagation();
                     onDelete(node.id);
                   }}
-                  className="px-1 hover:bg-red-900/70 rounded text-red-400"
+                  className="px-1 hover:bg-red-900/70 rounded text-red-400 disabled:opacity-40 disabled:pointer-events-none"
                 >
                   ✕
                 </button>
