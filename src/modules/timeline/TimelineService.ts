@@ -35,9 +35,7 @@ export class TimelineService {
     return group;
   }
 
-  /**
-   * Finds the parent CompositionGroup of a target node ID.
-   */
+
   public static findParent(
     root: CompositionGroup,
     targetId: string
@@ -52,10 +50,6 @@ export class TimelineService {
     return null;
   }
 
-  /**
-   * Clones any node (Clip, Track, or nested Scene) via Prototype Pattern
-   * and inserts it directly into its parent container.
-   */
   public static duplicateNode(root: CompositionGroup, targetId: string): TimelineComponent | null {
     const parent = TimelineService.findParent(root, targetId);
     const target = root.findById(targetId);

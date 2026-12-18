@@ -6,14 +6,12 @@ export interface ITimelineNodeData {
   name: string;
   type: NodeType;
   enabled: boolean;
-  startTime: number; // in seconds
-  duration: number;  // in seconds
-  // Leaf-specific properties
+  startTime: number;
+  duration: number;
   assetId?: string;
   mediaType?: MediaType;
   trimStart?: number;
   trimEnd?: number;
-  // Composite-specific properties
   children?: ITimelineNodeData[];
 }
 
@@ -21,8 +19,6 @@ export interface ITimelineSelection {
   selectedId: string | null;
   playheadTime: number;
 }
-
-
 
 export interface IMediaSelection {
   id: string;

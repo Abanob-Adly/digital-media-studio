@@ -19,7 +19,6 @@ export abstract class TimelineComponent implements IPrototype<TimelineComponent>
     this.startTime = startTime;
   }
 
-  // Common operations
   public setEnabled(enabled: boolean): void {
     this.enabled = enabled;
   }
@@ -28,12 +27,10 @@ export abstract class TimelineComponent implements IPrototype<TimelineComponent>
     this.startTime = Math.max(0, Number(newStartTime.toFixed(2)));
   }
 
-  // Abstract methods implemented differently by Leaf vs. Composite
   public abstract getDuration(): number;
   public abstract clone(newName?: string): TimelineComponent;
   public abstract toJSON(): ITimelineNodeData;
 
-  // Composite management methods (default throws for Leaf nodes)
   public add(component: TimelineComponent): void {
     throw new Error(`Cannot add child to leaf node: ${this.name}`);
   }

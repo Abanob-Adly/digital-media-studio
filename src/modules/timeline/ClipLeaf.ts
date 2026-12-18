@@ -39,9 +39,6 @@ export class ClipLeaf extends TimelineComponent {
     this.trimEnd = Number(clampedEnd.toFixed(2));
   }
 
-  /**
-   * Prototype Pattern: Creates an independent deep copy with a fresh ID.
-   */
   public clone(newName?: string): ClipLeaf {
     return new ClipLeaf({
       id: `clip_${crypto.randomUUID().slice(0, 8)}`,
@@ -49,7 +46,7 @@ export class ClipLeaf extends TimelineComponent {
       assetId: this.assetId,
       mediaType: this.mediaType,
       sourceDuration: this.sourceDuration,
-      startTime: this.startTime + 0.5, // Offset slightly so user sees duplicated clip
+      startTime: this.startTime + 0.5, 
       trimStart: this.trimStart,
       trimEnd: this.trimEnd,
       enabled: this.enabled,

@@ -69,9 +69,6 @@ export class CompositionGroup extends TimelineComponent {
     return Number(maxEnd.toFixed(2));
   }
 
-  /**
-   * Prototype Pattern: Recursively deep-clones the entire Scene or Track hierarchy.
-   */
   public clone(newName?: string): CompositionGroup {
     const clonedChildren = this.children.map((child) => child.clone());
     return new CompositionGroup(

@@ -49,7 +49,6 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
   const totalDuration = Math.max(15, Math.ceil(previewDuration + 3));
   const selectedNode = selectedId ? root.findById(selectedId) : null;
 
-  // Flatten tracks & nested scenes into visual lanes
   const collectLanes = (group: CompositionGroup): CompositionGroup[] => {
     const lanes: CompositionGroup[] = [];
     for (const child of group.getChildren()) {
@@ -171,7 +170,6 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
 
   return (
     <div className="flex-1 flex flex-col bg-zinc-950 overflow-hidden">
-      {/* Contextual Trim & Position Toolbar for Selected Node */}
       <div className="h-10 px-4 border-b border-zinc-800 bg-zinc-900/60 flex items-center justify-between text-xs">
         <div className="flex items-center gap-4">
           {onTogglePlay && (
@@ -256,10 +254,9 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
         </div>
       </div>
 
-      {/* Scrollable Multi-Track Canvas */}
+  
       <div className="flex-1 overflow-auto relative">
         <div style={{ width: `${totalDuration * pixelsPerSecond}px` }} className="min-h-full relative">
-          {/* Time Ruler */}
           <div
             onPointerDown={handleRulerPointerDown}
             className="h-7 border-b border-zinc-800 bg-zinc-900 flex items-end cursor-pointer relative select-none"
@@ -275,7 +272,6 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
             ))}
           </div>
 
-          {/* Playhead Indicator Line */}
           <div
             style={{ left: `${playheadTime * pixelsPerSecond}px` }}
             className="absolute top-0 bottom-0 w-0.5 bg-red-500 z-20 pointer-events-none"
@@ -283,7 +279,6 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
             <div className="w-2.5 h-2.5 bg-red-500 -ml-1 rotate-45" />
           </div>
 
-          {/* Track Lanes */}
           <div className="divide-y divide-zinc-800/80">
             {tracks.map((track) => (
               <div
