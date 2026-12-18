@@ -211,8 +211,12 @@ export function MediaPool({ assets, role, onImport }: MediaPoolProps) {
           <dl className="font-mono text-[11px] grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 pt-2 border-t border-[#27272A]">
             <dt className="text-[#71717A]">TYPE</dt>
             <dd className="text-[#A1A1AA]">{selected.type}</dd>
-            <dt className="text-[#71717A]">DURATION</dt>
-            <dd className="text-[#A1A1AA]">{selected.duration}s</dd>
+            {(selected.type === "audio" || selected.type === "video") && (
+              <>
+                <dt className="text-[#71717A]">DURATION</dt>
+                <dd className="text-[#A1A1AA]">{selected.duration}s</dd>
+              </>
+            )}
             <dt className="text-[#71717A]">SIZE</dt>
             <dd className="text-[#A1A1AA]">{selected.sizeMB}MB</dd>
             {Object.entries(selected.metadata)
@@ -224,7 +228,6 @@ export function MediaPool({ assets, role, onImport }: MediaPoolProps) {
                 </div>
               ))}
           </dl>
-          <p className="font-mono text-[10px] text-[#71717A]">Drag onto the timeline to use it.</p>
         </aside>
       )}
     </div>

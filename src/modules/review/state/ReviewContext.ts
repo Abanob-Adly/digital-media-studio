@@ -107,6 +107,7 @@ export class ReviewContext extends ReviewSubject {
     }
     const event: ReviewEvent = {
       projectId: this.project.id,
+      projectName: this.project.title?.trim() || "Untitled Project",
       actorRole: this.currentRole,
       fromStatus,
       toStatus: nextState.name,

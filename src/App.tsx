@@ -4,6 +4,7 @@ import { ReviewControls } from "./modules/review";
 import { ExportModal } from "./modules/export/ExportModal";
 import { EditorInspector } from "./modules/editor/EditorInspector";
 import type { ClipTransforms } from "./modules/editor/decorators";
+import { HistoryManager } from "./modules/editor/commands";
 import {
   RoleSwitcher,
   NewProjectButton,
@@ -21,6 +22,7 @@ const DEFAULT_TRANSFORMS: ClipTransforms = {
   crop: "16:9",
   rotate: 0,
   volume: 100,
+  overlayText: "",
 };
 
 
@@ -31,8 +33,13 @@ function mapTimelineTreeToProjectNodes(
   return {
     id: node.id,  
     name: node.name,
-    isScene: node.type !== "clip",
+    isScene: node.type === "scene",
     visible: node.enabled,
+    duration: node.duration,
+    assetId: node.assetId,
+    mediaType: node.mediaType,
+    trimStart: node.trimStart,
+    trimEnd: node.trimEnd,
     transforms: transformsById[node.id] ?? { ...DEFAULT_TRANSFORMS },
     children: (node.children ?? []).map((child) =>
       mapTimelineTreeToProjectNodes(child, transformsById),
@@ -40,31 +47,90 @@ function mapTimelineTreeToProjectNodes(
   };
 }
 
+function mapProjectNodesToTimelineData(
+  node: ICompositionNode,
+): ITimelineNodeData {
+  const assetDuration = node.asset?.duration;
+  const duration = node.duration ?? assetDuration ?? 5;
+  const type = node.isScene
+    ? "scene"
+    : (node.children ? "track" : "clip");
+  return {
+    id: node.id,
+    name: node.name,
+    type,
+    enabled: node.visible,
+    startTime: 0,
+    duration,
+    assetId: node.assetId ?? node.asset?.id,
+    mediaType: node.mediaType ?? node.asset?.type,
+    trimStart: node.trimStart,
+    trimEnd: node.trimEnd,
+    children: node.children?.map(mapProjectNodesToTimelineData),
+  };
+}
+
+function createInitialTimelineData(projectNodes: ICompositionNode[]): ITimelineNodeData {
+  return {
+    id: "project_root",
+    name: "Main Composition",
+    type: "scene",
+    enabled: true,
+    startTime: 0,
+    duration: 0,
+    children: projectNodes.map(mapProjectNodesToTimelineData),
+  };
+}
+
 export default function App() {
   const project = useProject();
   const [selectedMedia, setSelectedMedia] = useState<IMediaSelection | null>(null);
+  const [selectedTimelineNode, setSelectedTimelineNode] =
+    useState<ITimelineNodeData | null>(null);
+  const [transformsMap, setTransformsMap] = useState<
+    Record<string, ClipTransforms>
+  >(() => {
+    const initial: Record<string, ClipTransforms> = {};
+    for (const n of project.rootTimeline) {
+      initial[n.id] = n.transforms;
+    }
+    return initial;
+  });
+  const selectedMediaByProjectRef = useRef<Record<string, IMediaSelection | null>>({});
+  const selectedNodeByProjectRef = useRef<Record<string, ITimelineNodeData | null>>({});
+  const transformsByProjectRef = useRef<Record<string, Record<string, ClipTransforms>>>({});
+  const [historyByProject, setHistoryByProject] = useState<Record<string, HistoryManager>>({});
   
   const handleAddAssetToTimeline = (asset: IMediaAsset) => {
-    setSelectedMedia({
+    const selection = {
       id: asset.id,
       name: asset.name,
       mediaType: asset.type,
       duration: asset.duration,
       assetId: asset.id,
-    });
+    };
+    selectedMediaByProjectRef.current[project.id] = selection;
+    setSelectedMedia(selection);
   };
   const activeProjectIdRef = useRef(project.id);
 
   useEffect(() => {
     activeProjectIdRef.current = project.id;
-    setSelectedTimelineNode(null);
-    setSelectedMedia(null);
-    const nextTransforms: Record<string, ClipTransforms> = {};
+    setSelectedTimelineNode(selectedNodeByProjectRef.current[project.id] ?? null);
+    setSelectedMedia(selectedMediaByProjectRef.current[project.id] ?? null);
+    const nextTransforms = transformsByProjectRef.current[project.id] ?? {};
+    if (!transformsByProjectRef.current[project.id]) {
     for (const n of project.rootTimeline) {
       nextTransforms[n.id] = n.transforms;
     }
+    }
     setTransformsMap(nextTransforms);
-  }, [project.id]);
+    setHistoryByProject((current) =>
+      current[project.id]
+        ? current
+        : { ...current, [project.id]: new HistoryManager() }
+    );
+  }, [project.id, project.rootTimeline]);
 
   const handleMediaPoolClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const card = (e.target as HTMLElement).closest('button[draggable="true"]');
@@ -77,17 +143,6 @@ export default function App() {
       handleAddAssetToTimeline(clickedAsset);
     }
   };
-  const [selectedTimelineNode, setSelectedTimelineNode] =
-    useState<ITimelineNodeData | null>(null);
-  const [transformsMap, setTransformsMap] = useState<
-    Record<string, ClipTransforms>
-  >(() => {
-    const initial: Record<string, ClipTransforms> = {};
-    for (const n of project.rootTimeline) {
-      initial[n.id] = n.transforms;
-    }
-    return initial;
-  });
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
 
   const canExport =
@@ -98,6 +153,7 @@ export default function App() {
     transforms: ClipTransforms,
   ) => {
     const nextMap = { ...transformsMap, [clipId]: transforms };
+    transformsByProjectRef.current[project.id] = nextMap;
     setTransformsMap(nextMap);
 
     const current = projectManager.getProject();
@@ -129,6 +185,11 @@ export default function App() {
     });
   };
 
+  const handleTimelineSelect = (node: ITimelineNodeData | null) => {
+    selectedNodeByProjectRef.current[project.id] = node;
+    setSelectedTimelineNode(node);
+  };
+
   const selectedNode: ICompositionNode | undefined = selectedTimelineNode
     ? {
         id: selectedTimelineNode.id,
@@ -140,7 +201,6 @@ export default function App() {
         },
       }
     : project.rootTimeline[0];
-
   return (
     <div className="h-screen bg-[#18181B] text-[#E4E4E7] flex flex-col font-sans selection:bg-[#2563EB] selection:text-white">
       {/* Top Utility Bar: Basmala (Workspace/Role) | Tony (Review) | Marly (Export) */}
@@ -216,10 +276,11 @@ export default function App() {
           <TimelinePanel
             key={project.id}
             projectKey={project.id}
+            initialData={createInitialTimelineData(project.rootTimeline)}
             selectedNodeId={selectedTimelineNode?.id ?? null}
             selectedMedia={selectedMedia}
             userRole={project.currentUserRole}
-            onSelectNode={setSelectedTimelineNode}
+            onSelectNode={handleTimelineSelect}
             onCompositionChange={handleCompositionChange}
           />
           </div>
@@ -237,6 +298,7 @@ export default function App() {
             {/* DONE [Abanob]: Decorator & Command History */}
             <EditorInspector
               selectedNode={selectedNode}
+              historyManager={historyByProject[project.id]}
               isReadOnly={
                 project.status !== "Draft" && project.status !== "Rejected"
               }

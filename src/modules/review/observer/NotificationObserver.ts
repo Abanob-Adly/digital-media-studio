@@ -12,7 +12,8 @@ export class NotificationObserver implements IReviewObserver {
   private notifications: ReviewNotification[] = [];
 
   update(event: ReviewEvent): void {
-    const message = `Project moved from ${event.fromStatus} to ${event.toStatus} by ${event.actorRole}`;
+    const projectName = event.projectName?.trim() || "Untitled Project";
+    const message = `Project "${projectName}" moved from ${event.fromStatus} to ${event.toStatus} by ${event.actorRole}`;
     const notification: ReviewNotification = {
       id: `${event.projectId}-${event.timestamp}-${this.notifications.length + 1}`,
       message,
